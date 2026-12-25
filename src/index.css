@@ -21,3 +21,15 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
+
+.vertical-slider {
+  -webkit-appearance: slider-vertical;
+  appearance: slider-vertical;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 2rem;
+  height: 11rem;
+  margin: 0;
+  accent-color: #000;
+  cursor: ns-resize;
+}

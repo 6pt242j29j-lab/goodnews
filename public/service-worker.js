@@ -1,4 +1,4 @@
-const CACHE = 'goodnews-v2'
+const CACHE = 'goodnews-v3'
 const CORE = [
   './',
   './index.html',

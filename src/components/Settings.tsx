@@ -17,9 +17,6 @@ const LANDEN: { flag: string; country: string }[] = [
   { flag: '🇲🇽', country: 'Mexico' },
 ]
 
-const TIMER_PRESETS = [60, 360, 720, 1440]
-const STORY_PRESETS = [1, 3, 5, 10, 15]
-
 interface SettingsProps {
   land: string
   durationMs: number
@@ -29,8 +26,46 @@ interface SettingsProps {
   onClose: () => void
 }
 
-function choiceClass(active: boolean): string {
-  return `rounded-full border border-black px-4 py-2 text-sm font-bold ${active ? 'bg-black text-[#F7F2E7]' : 'bg-transparent text-black'}`
+interface VerticalSliderProps {
+  id: string
+  label: string
+  min: number
+  max: number
+  value: number
+  displayValue: string
+  rangeLabel: string
+  onChange: (value: number) => void
+}
+
+function VerticalSlider({ id, label, min, max, value, displayValue, rangeLabel, onChange }: VerticalSliderProps) {
+  const safeValue = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min
+  return (
+    <div className="flex items-center gap-5 mt-4">
+      <div className="flex flex-col items-center">
+        <span className="text-lg text-black" aria-hidden>↑</span>
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={1}
+          value={safeValue}
+          onChange={event => onChange(event.target.valueAsNumber)}
+          aria-label={label}
+          aria-orientation="vertical"
+          aria-valuetext={displayValue}
+          className="vertical-slider"
+        />
+        <span className="text-lg text-black" aria-hidden>↓</span>
+      </div>
+      <div>
+        <label htmlFor={id} className="block text-sm font-bold text-black">{label}</label>
+        <p className="text-xl font-bold text-black mt-1">{displayValue}</p>
+        <p className="text-xs leading-relaxed text-neutral-600 mt-1">Slide up or down, or use the arrow keys.</p>
+        <p className="text-xs text-neutral-600 mt-1">{rangeLabel}</p>
+      </div>
+    </div>
+  )
 }
 
 export default function Settings({ land, durationMs, storyCount, onLandChange, onSave, onClose }: SettingsProps) {
@@ -39,6 +74,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
   const validDuration = Number.isFinite(customMinutes) && customMinutes >= 1 && customMinutes <= 10_080
   const validCount = Number.isInteger(count) && count >= MIN_STORY_COUNT && count <= MAX_STORY_COUNT
   const canSave = validDuration && validCount
+  const timerHours = Number.isFinite(customMinutes) ? Math.round(customMinutes / 60) : 1
 
   return (
     <div
@@ -54,16 +90,19 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
 
       <section>
         <h2 className="text-lg font-bold text-black">Refresh timer</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Choose a preset or enter a custom duration in minutes.</p>
-        <div className="flex flex-wrap gap-2 mt-4">
-          {TIMER_PRESETS.map(minutes => (
-            <button key={minutes} className={choiceClass(customMinutes === minutes)} onClick={() => setCustomMinutes(minutes)}>
-              {formatDurationLabel(minutes * 60_000)}
-            </button>
-          ))}
-        </div>
+        <p className="text-sm leading-relaxed text-black mt-1">Slide up or down in hours, or enter an exact duration in minutes.</p>
+        <VerticalSlider
+          id="timer-slider"
+          label="Timer in hours"
+          min={1}
+          max={168}
+          value={timerHours}
+          displayValue={validDuration ? formatDurationLabel(customMinutes * 60_000) : 'Enter a valid duration'}
+          rangeLabel="1–168 hours"
+          onChange={hours => setCustomMinutes(hours * 60)}
+        />
         <label className="block mt-4 text-sm font-bold text-black" htmlFor="custom-minutes">
-          Custom minutes (1–10,080)
+          Exact minutes (1–10,080)
         </label>
         <input
           id="custom-minutes"
@@ -74,21 +113,23 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           onChange={event => setCustomMinutes(event.target.valueAsNumber)}
           className="mt-2 w-full rounded-lg border border-black bg-transparent px-3 py-2 text-base text-black"
         />
-        <p className="text-sm text-black mt-2">Selected: {validDuration ? formatDurationLabel(customMinutes * 60_000) : 'enter a valid duration'}.</p>
       </section>
 
       <section className="mt-8">
         <h2 className="text-lg font-bold text-black">Stories per refresh</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Choose 1–15 news stories. A reset quote is added separately.</p>
-        <div className="flex flex-wrap gap-2 mt-4">
-          {STORY_PRESETS.map(preset => (
-            <button key={preset} className={choiceClass(count === preset)} onClick={() => setCount(preset)}>
-              {preset}
-            </button>
-          ))}
-        </div>
+        <p className="text-sm leading-relaxed text-black mt-1">Slide to choose 1–15 news stories. A reset quote is added separately.</p>
+        <VerticalSlider
+          id="story-count-slider"
+          label="Number of stories"
+          min={MIN_STORY_COUNT}
+          max={MAX_STORY_COUNT}
+          value={count}
+          displayValue={validCount ? `${count} ${count === 1 ? 'story' : 'stories'}` : 'Enter a valid number'}
+          rangeLabel="1–15 stories"
+          onChange={setCount}
+        />
         <label className="block mt-4 text-sm font-bold text-black" htmlFor="story-count">
-          Custom number (1–15)
+          Exact number (1–15)
         </label>
         <input
           id="story-count"
