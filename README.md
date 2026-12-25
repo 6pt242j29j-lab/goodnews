@@ -2,6 +2,18 @@
 
 A mobile-first good news reader built with React, TypeScript and Vite. The production build is an installable progressive web app (PWA) with offline support.
 
+## Features
+
+- A curated library of 20 stories with visible source links.
+- Configurable refresh timer with presets and a custom duration in minutes.
+- Configurable 1–15 stories per refresh.
+- A reset screen that stays open until the reader chooses new stories or a quote.
+- A sourced nature quote after every reset, always included as an article with philosopher context.
+- Local Pexels photographs matched to each story, with image context, photographer credits and license links.
+- Country preferences and settings persisted in `localStorage`.
+
+The story library is curated and rotates through subsequent selections; it does not fetch live news. Stock photographs do not necessarily depict the exact event or location in the article. See `public/images/stories/ATTRIBUTION.md` for full credits and context.
+
 ## Development
 
 ```sh
@@ -9,14 +21,15 @@ npm install
 npm run dev
 ```
 
-## Production build
+## Tests and production build
 
 ```sh
+npm test
 npm run build
 npm run preview
 ```
 
-Deploy the contents of `dist/` to an HTTPS host. The relative base URL supports both a domain root and a GitHub Pages project path.
+Deploy the contents of `dist/` to an HTTPS host. The relative base URL supports both a domain root and a GitHub Pages project path. GitHub Actions runs the tests and build on every push and pull request, and deploys `main` to GitHub Pages.
 
 ## Add to the Home Screen
 

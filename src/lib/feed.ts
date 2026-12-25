@@ -1,0 +1,60 @@
+import type { Quote, Story } from '../types'
+
+export const MIN_STORY_COUNT = 1
+export const MAX_STORY_COUNT = 15
+export const MIN_DURATION_MS = 60_000
+export const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000
+
+export function clampStoryCount(value: number): number {
+  if (!Number.isFinite(value)) return MIN_STORY_COUNT
+  return Math.min(MAX_STORY_COUNT, Math.max(MIN_STORY_COUNT, Math.round(value)))
+}
+
+export function clampDuration(value: number): number {
+  if (!Number.isFinite(value)) return MIN_DURATION_MS
+  return Math.min(MAX_DURATION_MS, Math.max(MIN_DURATION_MS, Math.round(value)))
+}
+
+export function getStoryBatch<T>(items: readonly T[], startIndex: number, count: number): T[] {
+  if (items.length === 0) return []
+  const normalizedStart = Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0
+  const wrappedStart = ((normalizedStart % items.length) + items.length) % items.length
+  const batchSize = Math.min(clampStoryCount(count), items.length)
+  return Array.from({ length: batchSize }, (_, offset) => items[(wrappedStart + offset) % items.length])
+}
+
+export function getNextStartIndex(startIndex: number, count: number, total: number): number {
+  if (total <= 0) return 0
+  const normalizedStart = Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0
+  return (normalizedStart + clampStoryCount(count)) % total
+}
+
+export function formatRemainingTime(milliseconds: number): string {
+  const remaining = Math.max(0, milliseconds)
+  const hours = Math.floor(remaining / 3_600_000)
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000)
+  const seconds = Math.floor((remaining % 60_000) / 1000)
+  return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':')
+}
+
+export function formatDurationLabel(milliseconds: number): string {
+  const totalMinutes = Math.round(milliseconds / 60_000)
+  if (totalMinutes < 60) return `${totalMinutes} min`
+  const hours = totalMinutes / 60
+  if (Number.isInteger(hours)) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  return `${hours.toFixed(1)} hours`
+}
+
+export function quoteToStory(quote: Quote): Story {
+  return {
+    id: -quote.id,
+    headline: `“${quote.text}”`,
+    date: `${quote.author} · ${quote.lifespan}`,
+    source: quote.work,
+    sourceUrl: quote.sourceUrl,
+    body: [quote.bio, quote.context],
+    flags: [{ flag: '🌿', country: 'Worldwide' }],
+    photoColor: '#DDE8D5',
+    photoEmoji: '🌿',
+  }
+}
