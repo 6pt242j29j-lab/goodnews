@@ -1,4 +1,4 @@
-const CACHE = 'goodnews-v8'
+const CACHE = 'goodnews-v9'
 const CORE = [
   './',
   './index.html',
@@ -44,6 +44,24 @@ self.addEventListener('fetch', event => {
         })
         .catch(async () => {
           const cached = await caches.match('./index.html')
+          return cached || new Response('Offline', { status: 503 })
+        }),
+    )
+    return
+  }
+
+  if (url.pathname.endsWith('/data/stories.json')) {
+    event.respondWith(
+      fetch(request)
+        .then(async response => {
+          if (response.ok) {
+            const cache = await caches.open(CACHE)
+            await cache.put(request, response.clone())
+          }
+          return response
+        })
+        .catch(async () => {
+          const cached = await caches.match(request)
           return cached || new Response('Offline', { status: 503 })
         }),
     )

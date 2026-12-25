@@ -1,32 +1,30 @@
 import type { Quote, Story } from '../types'
 
-export const MIN_STORY_COUNT = 1
-export const MAX_STORY_COUNT = 15
+export const STORIES_PER_REFRESH = 5
 export const MIN_DURATION_MS = 60_000
 export const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000
-
-export function clampStoryCount(value: number): number {
-  if (!Number.isFinite(value)) return MIN_STORY_COUNT
-  return Math.min(MAX_STORY_COUNT, Math.max(MIN_STORY_COUNT, Math.round(value)))
-}
 
 export function clampDuration(value: number): number {
   if (!Number.isFinite(value)) return MIN_DURATION_MS
   return Math.min(MAX_DURATION_MS, Math.max(MIN_DURATION_MS, Math.round(value)))
 }
 
+function normalizeCount(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0
+}
+
 export function getStoryBatch<T>(items: readonly T[], startIndex: number, count: number): T[] {
   if (items.length === 0) return []
   const normalizedStart = Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0
   const wrappedStart = ((normalizedStart % items.length) + items.length) % items.length
-  const batchSize = Math.min(clampStoryCount(count), items.length)
+  const batchSize = Math.min(normalizeCount(count), items.length)
   return Array.from({ length: batchSize }, (_, offset) => items[(wrappedStart + offset) % items.length])
 }
 
 export function getNextStartIndex(startIndex: number, count: number, total: number): number {
   if (total <= 0) return 0
   const normalizedStart = Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0
-  return (normalizedStart + clampStoryCount(count)) % total
+  return (normalizedStart + normalizeCount(count)) % total
 }
 
 export function getSlidingValue(startValue: number, deltaY: number, min: number, max: number): number {

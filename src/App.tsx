@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import Settings from './components/Settings'
@@ -6,31 +6,38 @@ import { QUOTES } from './data/quotes'
 import { STORIES } from './data/stories'
 import {
   clampDuration,
-  clampStoryCount,
   formatRemainingTime,
   getNextStartIndex,
   getStoryBatch,
   isLocalStory,
   quoteToStory,
+  STORIES_PER_REFRESH,
 } from './lib/feed'
-import type { Preferences, Quote, Story } from './types'
+import { getCopy } from './lib/i18n'
+import type { Copy } from './lib/i18n'
+import { filterByLanguage, isLanguage, loadStoryPool } from './lib/storyPool'
+import type { Language, Preferences, Quote, Story } from './types'
 
 const STORAGE_KEY = 'good-news-feed-v2'
 const DEFAULT_DURATION_MS = 12 * 60 * 60 * 1000
 
 interface StoredFeed {
   durationMs: number
-  storyCount: number
+  language: Language
   timerEndsAt: number
   batchStart: number
   cycle: number
   feedQuoteIndex: number | null
 }
 
+function getPreferredLanguage(): Language {
+  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('nl') ? 'nl' : 'en'
+}
+
 function loadFeed(): StoredFeed {
   const fallback: StoredFeed = {
     durationMs: DEFAULT_DURATION_MS,
-    storyCount: 5,
+    language: getPreferredLanguage(),
     timerEndsAt: Date.now() + DEFAULT_DURATION_MS,
     batchStart: 0,
     cycle: 0,
@@ -42,7 +49,7 @@ function loadFeed(): StoredFeed {
     const durationMs = clampDuration(parsed.durationMs ?? DEFAULT_DURATION_MS)
     return {
       durationMs,
-      storyCount: clampStoryCount(parsed.storyCount ?? 5),
+      language: isLanguage(parsed.language) ? parsed.language : getPreferredLanguage(),
       timerEndsAt: typeof parsed.timerEndsAt === 'number' && Number.isFinite(parsed.timerEndsAt)
         ? parsed.timerEndsAt
         : Date.now() + durationMs,
@@ -78,7 +85,7 @@ function useLand() {
   return { land, kies }
 }
 
-function Photo({ story }: { story: Story }) {
+function Photo({ story, copy }: { story: Story; copy: Copy }) {
   const [broken, setBroken] = useState(false)
   return (
     <figure className="my-4">
@@ -108,14 +115,14 @@ function Photo({ story }: { story: Story }) {
             <circle cx="17" cy="18" r="3" />
             <path d="M8 36l10-10 7 7 6-6 9 9" />
           </svg>
-          <span className="mt-2 text-sm">Image unavailable</span>
+          <span className="mt-2 text-sm">{copy.imageUnavailable}</span>
         </div>
       )}
       <figcaption className="text-xs text-neutral-600 mt-1" style={{ fontFamily: '"Times New Roman", Times, serif' }}>
         <span>{story.imageAlt ?? story.headline}</span>
         {story.imageCredit && (
           <span className="block mt-1">
-            Photo:{' '}
+            {copy.photo}{' '}
             <a href={story.imageCredit.sourceUrl} target="_blank" rel="noreferrer" className="underline">
               {story.imageCredit.author}
             </a>
@@ -161,8 +168,10 @@ function QuotePreview({ quote }: { quote: Quote }) {
   )
 }
 
-function ResetChoice({ quote, onStories, onQuote, onSettings }: {
+function ResetChoice({ quote, copy, refreshing, onStories, onQuote, onSettings }: {
   quote: Quote
+  copy: Copy
+  refreshing: boolean
   onStories: () => void
   onQuote: () => void
   onSettings: () => void
@@ -174,34 +183,36 @@ function ResetChoice({ quote, onStories, onQuote, onSettings }: {
     >
       <div className="flex justify-between items-start gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-black">Time for something good</h1>
+          <h1 className="text-2xl font-extrabold text-black">{copy.resetTitle}</h1>
           <p className="text-lg font-bold tabular-nums text-black mt-2">00:00:00</p>
         </div>
-        <button className="text-lg font-bold text-black cursor-pointer" onClick={onSettings}>Settings</button>
+        <button className="min-h-11 text-lg font-bold text-black cursor-pointer" onClick={onSettings}>{copy.settings}</button>
       </div>
-      <p className="text-base leading-relaxed text-black mt-6">
-        Your timer has reset. Choose what happens next. This quote is always added as an article after a reset.
-      </p>
+      <p className="text-base leading-relaxed text-black mt-6">{copy.resetText}</p>
       <QuotePreview quote={quote} />
       <div className="space-y-3">
-        <button className="w-full rounded-lg border border-black bg-black px-4 py-3 font-bold text-[#F7F2E7]" onClick={onStories}>
-          Load new stories
+        <button
+          className="w-full min-h-11 rounded-lg border border-black bg-black px-4 py-3 font-bold text-[#F7F2E7] disabled:opacity-60"
+          onClick={onStories}
+          disabled={refreshing}
+        >
+          {refreshing ? copy.loading : copy.loadNewStories}
         </button>
-        <button className="w-full rounded-lg border border-black bg-transparent px-4 py-3 font-bold text-black" onClick={onQuote}>
-          Read the quote
+        <button className="w-full min-h-11 rounded-lg border border-black bg-transparent px-4 py-3 font-bold text-black" onClick={onQuote}>
+          {copy.readQuote}
         </button>
       </div>
     </main>
   )
 }
 
-function QuoteView({ quote, onBack }: { quote: Quote; onBack: () => void }) {
+function QuoteView({ quote, copy, onBack }: { quote: Quote; copy: Copy; onBack: () => void }) {
   return (
     <main
       className="min-h-screen max-w-xl mx-auto px-6 py-10"
       style={{ background: '#F7F2E7', fontFamily: '"Times New Roman", Times, serif' }}
     >
-      <button className="text-lg font-bold text-black cursor-pointer" onClick={onBack}>Back to stories</button>
+      <button className="min-h-11 text-lg font-bold text-black cursor-pointer" onClick={onBack}>{copy.backToStories}</button>
       <article className="mt-8">
         <h1 className="text-3xl font-extrabold leading-tight text-black">“{quote.text}”</h1>
         <p className="text-sm text-neutral-600 mt-3">{quote.author} · {quote.lifespan}</p>
@@ -218,17 +229,38 @@ function QuoteView({ quote, onBack }: { quote: Quote; onBack: () => void }) {
 export default function App() {
   const [initial] = useState(loadFeed)
   const [durationMs, setDurationMs] = useState(initial.durationMs)
-  const [storyCount, setStoryCount] = useState(initial.storyCount)
+  const [language, setLanguage] = useState<Language>(initial.language)
   const [timerEndsAt, setTimerEndsAt] = useState(initial.timerEndsAt)
   const [batchStart, setBatchStart] = useState(initial.batchStart)
   const [cycle, setCycle] = useState(initial.cycle)
   const [feedQuoteIndex, setFeedQuoteIndex] = useState(initial.feedQuoteIndex)
   const [now, setNow] = useState(() => Date.now())
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<Story['id'] | null>(null)
   const [revealed, setRevealed] = useState(false)
   const [instellingen, setInstellingen] = useState(false)
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const [remoteStories, setRemoteStories] = useState<Story[] | null>(null)
+  const [poolError, setPoolError] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const { land, kies } = useLand()
+  const copy = getCopy(language)
+
+  const refreshStoryPool = useCallback(async () => {
+    const result = await loadStoryPool(
+      (input, init) => fetch(input, init),
+      {
+        getItem: key => localStorage.getItem(key),
+        setItem: (key, value) => localStorage.setItem(key, value),
+      },
+    )
+    setRemoteStories(result.stories)
+    setPoolError(!result.fresh)
+    return result.stories
+  }, [])
+
+  useEffect(() => {
+    void refreshStoryPool()
+  }, [refreshStoryPool])
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000)
@@ -237,17 +269,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      const stored: StoredFeed = { durationMs, storyCount, timerEndsAt, batchStart, cycle, feedQuoteIndex }
+      const stored: StoredFeed = { durationMs, language, timerEndsAt, batchStart, cycle, feedQuoteIndex }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
     } catch {}
-  }, [durationMs, storyCount, timerEndsAt, batchStart, cycle, feedQuoteIndex])
+  }, [durationMs, language, timerEndsAt, batchStart, cycle, feedQuoteIndex])
 
   const remainingMs = Math.max(0, timerEndsAt - now)
   const expired = remainingMs === 0
   const timer = formatRemainingTime(remainingMs)
   const pendingQuote = QUOTES[cycle % QUOTES.length]
   const feedQuote = feedQuoteIndex === null ? null : QUOTES[feedQuoteIndex % QUOTES.length]
-  const batch = getStoryBatch(STORIES, batchStart, storyCount)
+  const activePool = remoteStories !== null && remoteStories.length > 0 ? remoteStories : STORIES
+  const localizedPool = filterByLanguage(activePool, language)
+  const batch = getStoryBatch(localizedPool, batchStart, STORIES_PER_REFRESH)
 
   const verhalen = [...batch].sort((a, b) => Number(isLocalStory(b, land)) - Number(isLocalStory(a, land)))
   if (feedQuote) verhalen.unshift(quoteToStory(feedQuote))
@@ -255,7 +289,8 @@ export default function App() {
   const savePreferences = (preferences: Preferences) => {
     const nextDuration = clampDuration(preferences.durationMs)
     setDurationMs(nextDuration)
-    setStoryCount(clampStoryCount(preferences.storyCount))
+    setLanguage(preferences.language)
+    setBatchStart(0)
     setTimerEndsAt(Date.now() + nextDuration)
     setNow(Date.now())
     setInstellingen(false)
@@ -263,14 +298,23 @@ export default function App() {
     setOpen(null)
   }
 
-  const chooseStories = () => {
-    setFeedQuoteIndex(cycle % QUOTES.length)
-    setBatchStart(getNextStartIndex(batchStart, storyCount, STORIES.length))
-    setCycle(value => value + 1)
-    setTimerEndsAt(Date.now() + durationMs)
-    setNow(Date.now())
-    setQuoteOpen(false)
-    setOpen(null)
+  const chooseStories = async () => {
+    if (isRefreshing) return
+    setIsRefreshing(true)
+    try {
+      const latestRemote = await refreshStoryPool()
+      const latestPool = latestRemote.length > 0 ? latestRemote : STORIES
+      const latestLocalized = filterByLanguage(latestPool, language)
+      setFeedQuoteIndex(cycle % QUOTES.length)
+      setBatchStart(value => getNextStartIndex(value, STORIES_PER_REFRESH, latestLocalized.length))
+      setCycle(value => value + 1)
+      setTimerEndsAt(Date.now() + durationMs)
+      setNow(Date.now())
+      setQuoteOpen(false)
+      setOpen(null)
+    } finally {
+      setIsRefreshing(false)
+    }
   }
 
   const chooseQuote = () => {
@@ -282,12 +326,18 @@ export default function App() {
     setOpen(null)
   }
 
+  const showOtherLanguage = () => {
+    setLanguage(value => value === 'nl' ? 'en' : 'nl')
+    setBatchStart(0)
+    setOpen(null)
+  }
+
   if (instellingen) {
     return (
       <Settings
         land={land}
         durationMs={durationMs}
-        storyCount={storyCount}
+        language={language}
         onLandChange={kies}
         onSave={savePreferences}
       />
@@ -298,7 +348,9 @@ export default function App() {
     return (
       <ResetChoice
         quote={pendingQuote}
-        onStories={chooseStories}
+        copy={copy}
+        refreshing={isRefreshing}
+        onStories={() => { void chooseStories() }}
         onQuote={chooseQuote}
         onSettings={() => setInstellingen(true)}
       />
@@ -306,7 +358,7 @@ export default function App() {
   }
 
   if (quoteOpen && feedQuote) {
-    return <QuoteView quote={feedQuote} onBack={() => setQuoteOpen(false)} />
+    return <QuoteView quote={feedQuote} copy={copy} onBack={() => setQuoteOpen(false)} />
   }
 
   return (
@@ -315,11 +367,24 @@ export default function App() {
       style={{ background: '#F7F2E7', fontFamily: '"Times New Roman", Times, serif' }}
     >
       <div className="flex justify-between items-start mb-8">
-        <h1 className="text-2xl font-extrabold tracking-tight text-black">Good news</h1>
-        <button className="text-lg font-bold text-black cursor-pointer" onClick={() => setInstellingen(true)} aria-label="Open settings">
-          Settings
+        <h1 className="text-2xl font-extrabold tracking-tight text-black">{copy.appName}</h1>
+        <button className="min-h-11 text-lg font-bold text-black cursor-pointer" onClick={() => setInstellingen(true)} aria-label={copy.openSettings}>
+          {copy.settings}
         </button>
       </div>
+
+      {poolError && <p role="status" className="text-sm leading-relaxed text-neutral-700 mb-6">{copy.offlineWarning}</p>}
+
+      {remoteStories !== null && localizedPool.length === 0 && (
+        <section className="mb-8 border-y border-black py-6">
+          <h2 className="text-xl font-bold text-black">{copy.noStoriesTitle}</h2>
+          <p className="text-base leading-relaxed text-black mt-2">{copy.noStoriesBody}</p>
+          <button className="min-h-11 mt-4 rounded-lg border border-black px-4 py-3 font-bold text-black" onClick={showOtherLanguage}>
+            {language === 'nl' ? copy.showEnglish : copy.showDutch}
+          </button>
+        </section>
+      )}
+
       <div className="space-y-8">
         {verhalen.map((story, index) => {
           const isOpen = open === story.id
@@ -337,7 +402,10 @@ export default function App() {
               className={`cursor-pointer select-none pb-8 ${index < verhalen.length - 1 ? 'border-b border-black' : ''}`}
             >
               <h2 className="text-xl font-bold leading-snug text-black">{story.headline}</h2>
-              {isLocalStory(story, land) && <p className="text-sm text-black mt-1 italic">Local</p>}
+              <div className="flex gap-3">
+                {isLocalStory(story, land) && <p className="text-sm text-black mt-1 italic">{copy.local}</p>}
+                {story.category === 'science' && <p className="text-sm text-black mt-1 italic">{copy.science}</p>}
+              </div>
               <AnimatePresence initial={false}>
                 {isOpen && (
                   <motion.div
@@ -351,7 +419,7 @@ export default function App() {
                     <p className="text-xs text-neutral-600 mb-2 pt-2">
                       {story.date} · <a href={story.sourceUrl} target="_blank" rel="noreferrer" className="underline">{story.source}</a>
                     </p>
-                    {story.imageUrl && <Photo story={story} />}
+                    {story.imageUrl && <Photo story={story} copy={copy} />}
                     {story.body.map((paragraph, paragraphIndex) => (
                       <p key={paragraphIndex} className="text-base leading-relaxed text-black">{paragraph}</p>
                     ))}
@@ -380,15 +448,13 @@ export default function App() {
               transition={{ duration: 0.25 }}
               className="overflow-hidden"
             >
-              <p className="text-base leading-relaxed text-black pt-2">
-                When the timer runs out, choose a new story selection or a quote. A quote is always added as an article after a reset.
-              </p>
+              <p className="text-base leading-relaxed text-black pt-2">{copy.timerExplanation}</p>
             </motion.div>
           )}
         </AnimatePresence>
       </motion.div>
       <a href="./images/stories/ATTRIBUTION.md" target="_blank" rel="noreferrer" className="text-xs underline text-neutral-600">
-        Photo credits and licenses
+        {copy.photoCredits}
       </a>
     </div>
   )

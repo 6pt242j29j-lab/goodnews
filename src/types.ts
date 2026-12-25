@@ -1,3 +1,5 @@
+export type Language = 'nl' | 'en'
+
 export interface ImageCredit {
   author: string
   sourceUrl: string
@@ -6,7 +8,7 @@ export interface ImageCredit {
 }
 
 export interface Story {
-  id: number
+  id: string | number
   headline: string
   date: string
   source: string
@@ -18,6 +20,8 @@ export interface Story {
   imageUrl?: string
   imageAlt?: string
   imageCredit?: ImageCredit
+  language?: Language
+  category?: 'science'
 }
 
 export interface Quote {
@@ -33,5 +37,5 @@ export interface Quote {
 
 export interface Preferences {
   durationMs: number
-  storyCount: number
+  language: Language
 }
