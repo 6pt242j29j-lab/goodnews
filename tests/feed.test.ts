@@ -21,6 +21,12 @@ import {
   parseStoryPool,
   STORY_POOL_STORAGE_KEY,
 } from '../src/lib/storyPool.ts'
+import {
+  addReadStoryId,
+  MAX_READ_STORIES,
+  parseReadStoryIds,
+} from '../src/lib/readStories.ts'
+import { shareStory } from '../src/lib/share.ts'
 import type { Story } from '../src/types.ts'
 
 function makeStory(overrides: Partial<Story> = {}): Story {
@@ -177,6 +183,66 @@ test('a failed refresh without cache returns an empty fallback', async () => {
   assert.deepEqual(result.stories, [])
 })
 
+test('sharing uses the native share sheet when available', async () => {
+  const target = { title: 'A story', url: 'https://example.com/story' }
+  let received: typeof target | undefined
+  const result = await shareStory(target, {
+    share: async value => { received = value },
+  })
+  assert.equal(result, 'shared')
+  assert.deepEqual(received, target)
+})
+
+test('sharing falls back to copying the source URL', async () => {
+  let copied = ''
+  const result = await shareStory(
+    { title: 'A story', url: 'https://example.com/story' },
+    { copyText: async text => { copied = text } },
+  )
+  assert.equal(result, 'copied')
+  assert.equal(copied, 'https://example.com/story')
+})
+
+test('sharing handles unavailable, cancelled and failed requests', async () => {
+  const target = { title: 'A story', url: 'https://example.com/story' }
+  assert.equal(await shareStory(target, {}), 'unavailable')
+  assert.equal(await shareStory(target, {
+    share: async () => { throw Object.assign(new Error('cancel'), { name: 'AbortError' }) },
+  }), 'cancelled')
+  assert.equal(await shareStory(target, {
+    share: async () => { throw new Error('failed') },
+  }), 'error')
+})
+
+test('read story IDs are deduplicated, recent and bounded', () => {
+  assert.deepEqual(parseReadStoryIds(['a', 1, 'a', null, Number.NaN, ' ']), ['a', '1'])
+  assert.deepEqual(parseReadStoryIds('invalid'), [])
+  const ids = Array.from({ length: MAX_READ_STORIES }, (_, index) => `story-${index}`)
+  const reopened = addReadStoryId(ids, 'story-0')
+  assert.equal(reopened.length, MAX_READ_STORIES)
+  assert.equal(reopened.at(-1), 'story-0')
+  assert.equal(reopened[0], 'story-1')
+  const added = addReadStoryId(ids, 'new-story')
+  assert.equal(added.length, MAX_READ_STORIES)
+  assert.equal(added.at(-1), 'new-story')
+  assert.ok(!added.includes('story-0'))
+})
+
+test('share, read and text size controls are wired into the app', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
+  assert.ok(app.includes('void handleShare(story)'))
+  assert.ok(app.includes('copy.share'))
+  assert.ok(app.includes('addReadStoryId(current, open)'))
+  assert.ok(app.includes('readStoryIds.includes(String(story.id))'))
+  assert.ok(app.includes("root.style.fontSize = fontScale === 'large' ? '112.5%' : '100%'"))
+  assert.ok(settings.includes('selectedFontScale'))
+  assert.ok(settings.includes('copy.textSize'))
+  assert.ok(settings.includes('copy.standardText'))
+  assert.ok(settings.includes('copy.largeText'))
+  assert.ok(settings.includes('fontScale: selectedFontScale'))
+})
+
 test('settings keeps the timer wheel and removes story count choices', () => {
   const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
   const i18n = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8')
@@ -212,7 +278,7 @@ test('settings keeps the timer wheel and removes story count choices', () => {
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v9'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v11'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))

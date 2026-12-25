@@ -6,6 +6,9 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 
 - Five stories per refresh, without a story-count setting.
 - A simple Nederlands/English language choice for stories and interface labels, without automatic translation.
+- Native sharing with a copy-link fallback for browsers without a share sheet.
+- Automatic local read marking with a bounded history of 500 story IDs.
+- One text-size setting with standard and large options.
 - A configurable 1–12 hour refresh timer with draggable up/down words and hour labels above.
 - Sticky iPhone-friendly confirmation with safe-area handling and 44 px touch targets.
 - A reset screen that stays open until the reader chooses new stories or a quote.
