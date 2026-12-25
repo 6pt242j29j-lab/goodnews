@@ -123,12 +123,10 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
 }
 
 export default function Settings({ land, durationMs, storyCount, onLandChange, onSave, onClose }: SettingsProps) {
-  const [customMinutes, setCustomMinutes] = useState(Math.round(durationMs / 60_000))
+  const [timerHours, setTimerHours] = useState(() => Math.min(12, Math.max(1, Math.round(durationMs / 3_600_000))))
   const [count, setCount] = useState(storyCount)
-  const validDuration = Number.isFinite(customMinutes) && customMinutes >= 1 && customMinutes <= 10_080
   const validCount = Number.isInteger(count) && count >= MIN_STORY_COUNT && count <= MAX_STORY_COUNT
-  const canSave = validDuration && validCount
-  const timerHours = Number.isFinite(customMinutes) ? Math.round(customMinutes / 60) : 1
+  const canSave = validCount
 
   return (
     <div
@@ -144,30 +142,17 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
 
       <section>
         <h2 className="text-lg font-bold text-black">Refresh timer</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Drag the words in hours, or enter an exact duration in minutes.</p>
+        <p className="text-sm leading-relaxed text-black mt-1">Drag the words to choose between 1 and 12 hours.</p>
         <SlidingWords
           id="timer-words"
           label="Timer in hours"
           min={1}
-          max={168}
+          max={12}
           value={timerHours}
-          rangeLabel="1–168 hours"
+          rangeLabel="1–12 hours"
           formatValue={hours => formatDurationLabel(hours * 60_000)}
-          onChange={hours => setCustomMinutes(hours * 60)}
+          onChange={setTimerHours}
         />
-        <label className="block mt-4 text-sm font-bold text-black" htmlFor="custom-minutes">
-          Exact minutes (1–10,080)
-        </label>
-        <input
-          id="custom-minutes"
-          type="number"
-          min={1}
-          max={10_080}
-          value={Number.isNaN(customMinutes) ? '' : customMinutes}
-          onChange={event => setCustomMinutes(event.target.valueAsNumber)}
-          className="mt-2 w-full rounded-lg border border-black bg-transparent px-3 py-2 text-base text-black"
-        />
-        {!validDuration && <p className="text-sm text-black mt-2">Enter a duration between 1 and 10,080 minutes.</p>}
       </section>
 
       <section className="mt-8">
@@ -223,7 +208,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
       <button
         className="mt-8 w-full rounded-lg border border-black bg-black px-4 py-3 font-bold text-[#F7F2E7] disabled:opacity-40"
         disabled={!canSave}
-        onClick={() => onSave({ durationMs: customMinutes * 60_000, storyCount: count })}
+        onClick={() => onSave({ durationMs: timerHours * 3_600_000, storyCount: count })}
       >
         Save and restart timer
       </button>
