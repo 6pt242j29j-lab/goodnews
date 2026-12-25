@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { formatDurationLabel, getSlidingValue, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
+import { getSlidingValue, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
 import type { Preferences } from '../types'
 
 const LANDEN: { flag: string; country: string }[] = [
@@ -85,7 +85,10 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
 
   return (
     <div className="mt-4">
-      <span id={`${id}-label`} className="block text-sm font-bold text-black">{label}</span>
+      <div className="flex items-baseline justify-between gap-4">
+        <span id={`${id}-label`} className="block text-sm font-bold text-black">{label}</span>
+        <span className="text-xs text-neutral-600">{rangeLabel}</span>
+      </div>
       <div
         id={id}
         role="slider"
@@ -107,7 +110,7 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
         <div
           style={{
             transform: `translateY(${offset}px)`,
-            transition: drag.current ? 'none' : 'transform 160ms ease-out',
+            transition: drag.current ? 'none' : 'transform 450ms ease-out',
             willChange: 'transform',
           }}
         >
@@ -117,7 +120,6 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
         </div>
       </div>
       <p className="text-xs leading-relaxed text-neutral-600">Drag the words up or down, or use the arrow keys.</p>
-      <p className="text-xs text-neutral-600 mt-1">{rangeLabel}</p>
     </div>
   )
 }
@@ -150,7 +152,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           max={12}
           value={timerHours}
           rangeLabel="1–12 hours"
-          formatValue={hours => formatDurationLabel(hours * 60_000)}
+          formatValue={hours => `${hours} ${hours === 1 ? 'hour' : 'hours'}`}
           onChange={setTimerHours}
         />
       </section>
