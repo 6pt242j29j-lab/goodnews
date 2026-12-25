@@ -3,19 +3,19 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { getSlidingValue, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
 import type { Preferences } from '../types'
 
-const LANDEN: { flag: string; country: string }[] = [
-  { flag: '🌍', country: 'Worldwide' },
-  { flag: '🇳🇱', country: 'Netherlands' },
-  { flag: '🇧🇪', country: 'Belgium' },
-  { flag: '🇩🇪', country: 'Germany' },
-  { flag: '🇬🇧', country: 'United Kingdom' },
-  { flag: '🇫🇷', country: 'France' },
-  { flag: '🇪🇸', country: 'Spain' },
-  { flag: '🇪🇺', country: 'European Union' },
-  { flag: '🇺🇸', country: 'United States' },
-  { flag: '🇰🇪', country: 'Kenya' },
-  { flag: '🇧🇷', country: 'Brazil' },
-  { flag: '🇲🇽', country: 'Mexico' },
+const LANDEN = [
+  'Worldwide',
+  'Netherlands',
+  'Belgium',
+  'Germany',
+  'United Kingdom',
+  'France',
+  'Spain',
+  'European Union',
+  'United States',
+  'Kenya',
+  'Brazil',
+  'Mexico',
 ]
 
 interface SettingsProps {
@@ -147,7 +147,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           onClick={() => onSave({ durationMs: timerHours * 3_600_000, storyCount: count })}
           aria-label="Confirm settings"
         >
-          ✓ Confirm
+          Confirm
         </button>
       </div>
 
@@ -187,17 +187,16 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           Stories from your region appear first and are marked as local, so you can spot them at a glance.
         </p>
         <div className="space-y-5">
-          {LANDEN.map(item => (
+          {LANDEN.map(country => (
             <button
-              key={item.country}
-              className={`flex min-h-11 items-center gap-3 w-full text-left cursor-pointer pb-5 touch-manipulation ${item.country !== 'Mexico' ? 'border-b border-black' : ''}`}
-              onClick={() => onLandChange(item.country)}
+              key={country}
+              className={`flex min-h-11 items-center gap-3 w-full text-left cursor-pointer pb-5 touch-manipulation ${country !== 'Mexico' ? 'border-b border-black' : ''}`}
+              onClick={() => onLandChange(country)}
             >
-              <span className="text-2xl" aria-hidden>{item.flag}</span>
-              <span className={`text-xl leading-snug ${land === item.country ? 'font-extrabold' : 'font-bold'} text-black`}>
-                {item.country}
+              <span className={`text-xl leading-snug ${land === country ? 'font-extrabold' : 'font-bold'} text-black`}>
+                {country}
               </span>
-              {land === item.country && <span className="ml-auto text-sm text-black">✓</span>}
+              {land === country && <span className="ml-auto text-sm text-black">Selected</span>}
             </button>
           ))}
         </div>

@@ -51,6 +51,10 @@ export function formatDurationLabel(milliseconds: number): string {
   return `${hours.toFixed(1)} hours`
 }
 
+export function isLocalStory(story: Story, land: string): boolean {
+  return land !== 'Worldwide' && story.countries.some(country => country === land || country === 'European Union')
+}
+
 export function quoteToStory(quote: Quote): Story {
   return {
     id: -quote.id,
@@ -59,8 +63,7 @@ export function quoteToStory(quote: Quote): Story {
     source: quote.work,
     sourceUrl: quote.sourceUrl,
     body: [quote.bio, quote.context],
-    flags: [{ flag: '🌿', country: 'Worldwide' }],
+    countries: ['Worldwide'],
     photoColor: '#DDE8D5',
-    photoEmoji: '🌿',
   }
 }

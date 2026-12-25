@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { QUOTES } from '../src/data/quotes.ts'
 import { STORIES } from '../src/data/stories.ts'
 import {
@@ -11,6 +11,7 @@ import {
   getNextStartIndex,
   getSlidingValue,
   getStoryBatch,
+  isLocalStory,
   quoteToStory,
 } from '../src/lib/feed.ts'
 
@@ -71,6 +72,18 @@ test('the library contains 20 unique stories with valid local JPEGs and credits'
   }
 })
 
+test('local sorting uses text country metadata', () => {
+  const dutchStory = STORIES.find(story => story.countries.includes('Netherlands'))
+  const europeanStory = STORIES.find(story => story.countries.includes('European Union'))
+  assert.ok(dutchStory)
+  assert.ok(europeanStory)
+  assert.equal(isLocalStory(dutchStory, 'Netherlands'), true)
+  assert.equal(isLocalStory(europeanStory, 'Netherlands'), true)
+  assert.equal(isLocalStory(dutchStory, 'France'), false)
+  assert.equal(isLocalStory(dutchStory, 'Worldwide'), false)
+  assert.ok(STORIES.every(story => story.countries.length > 0))
+})
+
 test('quotes become sourced article cards with philosopher context', () => {
   assert.equal(QUOTES.length, 4)
   assert.equal(new Set(QUOTES.map(quote => quote.sourceUrl)).size, 4)
@@ -82,6 +95,8 @@ test('quotes become sourced article cards with philosopher context', () => {
     assert.equal(story.headline, `“${quote.text}”`)
     assert.equal(story.body[0], quote.bio)
     assert.equal(story.sourceUrl, quote.sourceUrl)
+    assert.deepEqual(story.countries, ['Worldwide'])
+    assert.equal(story.imageUrl, undefined)
   }
 })
 
@@ -97,7 +112,8 @@ test('settings provides draggable words for both timer and story count', () => {
   assert.ok(settings.includes('max={12}'))
   assert.ok(settings.includes('rangeLabel="1–12 hours"'))
   assert.ok(settings.includes('transform 450ms ease-out'))
-  assert.ok(settings.includes('✓ Confirm'))
+  assert.ok(settings.includes('Confirm'))
+  assert.ok(settings.includes('Selected'))
   assert.ok(settings.includes('aria-label="Confirm settings"'))
   assert.ok(settings.includes('env(safe-area-inset-top)'))
   assert.ok(settings.includes('Swipe the words up or down.'))
@@ -109,4 +125,19 @@ test('settings provides draggable words for both timer and story count', () => {
   assert.ok(!settings.includes('type="range"'))
   assert.ok(!settings.includes('TIMER_PRESETS'))
   assert.ok(!settings.includes('STORY_PRESETS'))
+})
+
+test('source files contain no emojis or emoji-like interface symbols', () => {
+  const sourceRoot = new URL('../src/', import.meta.url)
+  const files = readdirSync(sourceRoot, { recursive: true, encoding: 'utf8' })
+    .filter(file => /\.(?:ts|tsx|css)$/.test(file))
+  assert.ok(files.length > 0)
+  for (const file of files) {
+    const source = readFileSync(new URL(file, sourceRoot), 'utf8')
+    assert.doesNotMatch(
+      source,
+      /[\p{Extended_Pictographic}\p{Regional_Indicator}\u2699\u2713\u2190]/u,
+      `${file} contains an emoji or emoji-like interface symbol`,
+    )
+  }
 })
