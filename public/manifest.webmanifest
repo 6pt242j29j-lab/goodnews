@@ -1,0 +1,10 @@
+{
+  "name": "Good news",
+  "short_name": "Good news",
+  "description": "A daily dose of verified good news.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F2E7",
+  "theme_color": "#F7F2E7"
+}
