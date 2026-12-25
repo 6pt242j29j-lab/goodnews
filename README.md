@@ -6,7 +6,8 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 
 - A curated library of 20 stories with visible source links.
 - Configurable 1–12 hour refresh timer with slower draggable up/down words and hour labels above.
-- Configurable 1–15 stories per refresh with draggable up/down words and exact input.
+- Configurable 1–15 stories per refresh with draggable up/down words.
+- Sticky iPhone-friendly confirmation with safe-area support and 44 px touch targets.
 - A reset screen that stays open until the reader chooses new stories or a quote.
 - A sourced nature quote after every reset, always included as an article with philosopher context.
 - Local Pexels photographs matched to each story, with image context, photographer credits and license links.
