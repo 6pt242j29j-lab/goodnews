@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { formatDurationLabel, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
+import { useRef, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { formatDurationLabel, getSlidingValue, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
 import type { Preferences } from '../types'
 
 const LANDEN: { flag: string; country: string }[] = [
@@ -26,44 +27,97 @@ interface SettingsProps {
   onClose: () => void
 }
 
-interface VerticalSliderProps {
+interface SlidingWordsProps {
   id: string
   label: string
   min: number
   max: number
   value: number
-  displayValue: string
   rangeLabel: string
+  formatValue: (value: number) => string
   onChange: (value: number) => void
 }
 
-function VerticalSlider({ id, label, min, max, value, displayValue, rangeLabel, onChange }: VerticalSliderProps) {
-  const safeValue = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min
+function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onChange }: SlidingWordsProps) {
+  const [offset, setOffset] = useState(0)
+  const drag = useRef<{ pointerId: number; startY: number; startValue: number; lastValue: number } | null>(null)
+  const safeValue = Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : min
+  const previous = safeValue > min ? formatValue(safeValue - 1) : ''
+  const next = safeValue < max ? formatValue(safeValue + 1) : ''
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { pointerId: event.pointerId, startY: event.clientY, startValue: safeValue, lastValue: safeValue }
+    setOffset(0)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return
+    const delta = event.clientY - drag.current.startY
+    const nextValue = getSlidingValue(drag.current.startValue, delta, min, max)
+    setOffset(delta)
+    if (nextValue !== drag.current.lastValue) {
+      drag.current.lastValue = nextValue
+      onChange(nextValue)
+    }
+  }
+
+  const finishDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    drag.current = null
+    setOffset(0)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    let nextValue = safeValue
+    if (event.key === 'ArrowUp' || event.key === 'ArrowRight') nextValue += 1
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') nextValue -= 1
+    else if (event.key === 'Home') nextValue = min
+    else if (event.key === 'End') nextValue = max
+    else return
+    event.preventDefault()
+    onChange(Math.min(max, Math.max(min, nextValue)))
+  }
+
   return (
-    <div className="flex items-center gap-5 mt-4">
-      <div className="flex flex-col items-center">
-        <span className="text-lg text-black" aria-hidden>↑</span>
-        <input
-          id={id}
-          type="range"
-          min={min}
-          max={max}
-          step={1}
-          value={safeValue}
-          onChange={event => onChange(event.target.valueAsNumber)}
-          aria-label={label}
-          aria-orientation="vertical"
-          aria-valuetext={displayValue}
-          className="vertical-slider"
-        />
-        <span className="text-lg text-black" aria-hidden>↓</span>
+    <div className="mt-4">
+      <span id={`${id}-label`} className="block text-sm font-bold text-black">{label}</span>
+      <div
+        id={id}
+        role="slider"
+        tabIndex={0}
+        aria-labelledby={`${id}-label`}
+        aria-orientation="vertical"
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={safeValue}
+        aria-valuetext={formatValue(safeValue)}
+        className="sliding-words my-2 h-36 overflow-hidden border-y border-black/20"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={() => { drag.current = null; setOffset(0) }}
+        onKeyDown={handleKeyDown}
+      >
+        <div
+          style={{
+            transform: `translateY(${offset}px)`,
+            transition: drag.current ? 'none' : 'transform 160ms ease-out',
+            willChange: 'transform',
+          }}
+        >
+          <p className="h-12 flex items-center justify-center text-lg text-neutral-400">{previous || '\u00a0'}</p>
+          <p className="h-12 flex items-center justify-center text-2xl font-bold text-black">{formatValue(safeValue)}</p>
+          <p className="h-12 flex items-center justify-center text-lg text-neutral-400">{next || '\u00a0'}</p>
+        </div>
       </div>
-      <div>
-        <label htmlFor={id} className="block text-sm font-bold text-black">{label}</label>
-        <p className="text-xl font-bold text-black mt-1">{displayValue}</p>
-        <p className="text-xs leading-relaxed text-neutral-600 mt-1">Slide up or down, or use the arrow keys.</p>
-        <p className="text-xs text-neutral-600 mt-1">{rangeLabel}</p>
-      </div>
+      <p className="text-xs leading-relaxed text-neutral-600">Drag the words up or down, or use the arrow keys.</p>
+      <p className="text-xs text-neutral-600 mt-1">{rangeLabel}</p>
     </div>
   )
 }
@@ -90,15 +144,15 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
 
       <section>
         <h2 className="text-lg font-bold text-black">Refresh timer</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Slide up or down in hours, or enter an exact duration in minutes.</p>
-        <VerticalSlider
-          id="timer-slider"
+        <p className="text-sm leading-relaxed text-black mt-1">Drag the words in hours, or enter an exact duration in minutes.</p>
+        <SlidingWords
+          id="timer-words"
           label="Timer in hours"
           min={1}
           max={168}
           value={timerHours}
-          displayValue={validDuration ? formatDurationLabel(customMinutes * 60_000) : 'Enter a valid duration'}
           rangeLabel="1–168 hours"
+          formatValue={hours => formatDurationLabel(hours * 60_000)}
           onChange={hours => setCustomMinutes(hours * 60)}
         />
         <label className="block mt-4 text-sm font-bold text-black" htmlFor="custom-minutes">
@@ -113,19 +167,20 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           onChange={event => setCustomMinutes(event.target.valueAsNumber)}
           className="mt-2 w-full rounded-lg border border-black bg-transparent px-3 py-2 text-base text-black"
         />
+        {!validDuration && <p className="text-sm text-black mt-2">Enter a duration between 1 and 10,080 minutes.</p>}
       </section>
 
       <section className="mt-8">
         <h2 className="text-lg font-bold text-black">Stories per refresh</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Slide to choose 1–15 news stories. A reset quote is added separately.</p>
-        <VerticalSlider
-          id="story-count-slider"
+        <p className="text-sm leading-relaxed text-black mt-1">Drag the words to choose 1–15 news stories. A reset quote is added separately.</p>
+        <SlidingWords
+          id="story-count-words"
           label="Number of stories"
           min={MIN_STORY_COUNT}
           max={MAX_STORY_COUNT}
           value={count}
-          displayValue={validCount ? `${count} ${count === 1 ? 'story' : 'stories'}` : 'Enter a valid number'}
           rangeLabel="1–15 stories"
+          formatValue={value => `${value} ${value === 1 ? 'story' : 'stories'}`}
           onChange={setCount}
         />
         <label className="block mt-4 text-sm font-bold text-black" htmlFor="story-count">
@@ -140,6 +195,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           onChange={event => setCount(event.target.valueAsNumber)}
           className="mt-2 w-full rounded-lg border border-black bg-transparent px-3 py-2 text-base text-black"
         />
+        {!validCount && <p className="text-sm text-black mt-2">Enter a whole number between 1 and 15.</p>}
       </section>
 
       <section className="mt-8">

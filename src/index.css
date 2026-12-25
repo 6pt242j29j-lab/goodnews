@@ -22,14 +22,14 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-.vertical-slider {
-  -webkit-appearance: slider-vertical;
-  appearance: slider-vertical;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 2rem;
-  height: 11rem;
-  margin: 0;
-  accent-color: #000;
+.sliding-words {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: ns-resize;
+}
+
+.sliding-words:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 4px;
 }

@@ -29,6 +29,12 @@ export function getNextStartIndex(startIndex: number, count: number, total: numb
   return (normalizedStart + clampStoryCount(count)) % total
 }
 
+export function getSlidingValue(startValue: number, deltaY: number, min: number, max: number): number {
+  const normalizedStart = Number.isFinite(startValue) ? Math.round(startValue) : min
+  const steps = Math.trunc(-deltaY / 48)
+  return Math.min(max, Math.max(min, normalizedStart + steps))
+}
+
 export function formatRemainingTime(milliseconds: number): string {
   const remaining = Math.max(0, milliseconds)
   const hours = Math.floor(remaining / 3_600_000)

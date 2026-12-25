@@ -9,6 +9,7 @@ import {
   formatDurationLabel,
   formatRemainingTime,
   getNextStartIndex,
+  getSlidingValue,
   getStoryBatch,
   quoteToStory,
 } from '../src/lib/feed.ts'
@@ -30,6 +31,14 @@ test('story batches wrap through the library', () => {
   assert.equal(getNextStartIndex(0, 15, 20), 15)
   assert.equal(getNextStartIndex(15, 15, 20), 10)
   assert.deepEqual(getStoryBatch([], 0, 5), [])
+})
+
+test('dragging words changes values in the correct direction and respects bounds', () => {
+  assert.equal(getSlidingValue(5, -48, 1, 15), 6)
+  assert.equal(getSlidingValue(5, 48, 1, 15), 4)
+  assert.equal(getSlidingValue(5, -47, 1, 15), 5)
+  assert.equal(getSlidingValue(1, 48, 1, 15), 1)
+  assert.equal(getSlidingValue(15, -48, 1, 15), 15)
 })
 
 test('timer and duration formatting', () => {
@@ -76,12 +85,16 @@ test('quotes become sourced article cards with philosopher context', () => {
   }
 })
 
-test('settings provides vertical sliders for both timer and story count', () => {
+test('settings provides draggable words for both timer and story count', () => {
   const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
-  assert.ok(settings.includes('id="timer-slider"'))
-  assert.ok(settings.includes('id="story-count-slider"'))
-  assert.ok(settings.includes('type="range"'))
+  assert.ok(settings.includes('id="timer-words"'))
+  assert.ok(settings.includes('id="story-count-words"'))
+  assert.ok(settings.includes('role="slider"'))
+  assert.ok(settings.includes('onPointerDown'))
+  assert.ok(settings.includes('onPointerMove'))
+  assert.ok(settings.includes('onKeyDown'))
   assert.ok(settings.includes('aria-orientation="vertical"'))
+  assert.ok(!settings.includes('type="range"'))
   assert.ok(!settings.includes('TIMER_PRESETS'))
   assert.ok(!settings.includes('STORY_PRESETS'))
 })
