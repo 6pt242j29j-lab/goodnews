@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import Settings from './components/Settings'
@@ -9,6 +9,7 @@ import {
   formatRemainingTime,
   getNextStartIndex,
   getStoryBatch,
+  getStoryScrollOptions,
   isLocalStory,
   quoteToStory,
   STORIES_PER_REFRESH,
@@ -242,6 +243,7 @@ export default function App() {
   const [remoteStories, setRemoteStories] = useState<Story[] | null>(null)
   const [poolError, setPoolError] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const storyElements = useRef(new Map<Story['id'], HTMLDivElement>())
   const { land, kies } = useLand()
   const copy = getCopy(language)
 
@@ -261,6 +263,15 @@ export default function App() {
   useEffect(() => {
     void refreshStoryPool()
   }, [refreshStoryPool])
+
+  useEffect(() => {
+    if (open === null) return
+    const frame = requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      storyElements.current.get(open)?.scrollIntoView(getStoryScrollOptions(reducedMotion))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000)
@@ -391,6 +402,10 @@ export default function App() {
           return (
             <motion.div
               key={story.id}
+              ref={element => {
+                if (element) storyElements.current.set(story.id, element)
+                else storyElements.current.delete(story.id)
+              }}
               initial={false}
               onClick={() => setOpen(isOpen ? null : story.id)}
               onKeyDown={event => {
@@ -399,7 +414,7 @@ export default function App() {
               role="button"
               tabIndex={0}
               aria-expanded={isOpen}
-              className={`cursor-pointer select-none pb-8 ${index < verhalen.length - 1 ? 'border-b border-black' : ''}`}
+              className={`scroll-mt-4 cursor-pointer select-none pb-8 ${index < verhalen.length - 1 ? 'border-b border-black' : ''}`}
             >
               <h2 className="text-xl font-bold leading-snug text-black">{story.headline}</h2>
               <div className="flex gap-3">

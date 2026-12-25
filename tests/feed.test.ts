@@ -10,6 +10,7 @@ import {
   getNextStartIndex,
   getSlidingValue,
   getStoryBatch,
+  getStoryScrollOptions,
   isLocalStory,
   quoteToStory,
   STORIES_PER_REFRESH,
@@ -53,6 +54,16 @@ test('the app uses a fixed batch of five stories', () => {
   assert.deepEqual(getStoryBatch(items, 0, 0), [])
   assert.equal(getStoryBatch(items, 0, 99).length, 20)
   assert.deepEqual(getStoryBatch(items, 0, Number.NaN), [])
+})
+
+test('a newly opened story scrolls to its start and respects reduced motion', () => {
+  assert.deepEqual(getStoryScrollOptions(false), { behavior: 'smooth', block: 'start' })
+  assert.deepEqual(getStoryScrollOptions(true), { behavior: 'auto', block: 'start' })
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.ok(app.includes('storyElements.current.get(open)?.scrollIntoView'))
+  assert.ok(app.includes("window.matchMedia('(prefers-reduced-motion: reduce)')"))
+  assert.ok(app.includes('requestAnimationFrame'))
+  assert.ok(app.includes('scroll-mt-4'))
 })
 
 test('story batches wrap through the library', () => {
@@ -212,7 +223,7 @@ test('settings keeps the timer wheel and removes story count choices', () => {
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v9'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v10'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))
