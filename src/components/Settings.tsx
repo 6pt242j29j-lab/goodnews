@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { getSlidingValue, MAX_STORY_COUNT, MIN_STORY_COUNT } from '../lib/feed'
-import type { Preferences } from '../types'
+import { getSlidingValue } from '../lib/feed'
+import { getCopy } from '../lib/i18n'
+import type { Language, Preferences } from '../types'
 
 const LANDEN = [
   'Worldwide',
@@ -18,10 +19,25 @@ const LANDEN = [
   'Mexico',
 ]
 
+const COUNTRY_LABELS: Record<string, Record<Language, string>> = {
+  Worldwide: { en: 'Worldwide', nl: 'Wereldwijd' },
+  Netherlands: { en: 'Netherlands', nl: 'Nederland' },
+  Belgium: { en: 'Belgium', nl: 'België' },
+  Germany: { en: 'Germany', nl: 'Duitsland' },
+  'United Kingdom': { en: 'United Kingdom', nl: 'Verenigd Koninkrijk' },
+  France: { en: 'France', nl: 'Frankrijk' },
+  Spain: { en: 'Spain', nl: 'Spanje' },
+  'European Union': { en: 'European Union', nl: 'Europese Unie' },
+  'United States': { en: 'United States', nl: 'Verenigde Staten' },
+  Kenya: { en: 'Kenya', nl: 'Kenia' },
+  Brazil: { en: 'Brazil', nl: 'Brazilië' },
+  Mexico: { en: 'Mexico', nl: 'Mexico' },
+}
+
 interface SettingsProps {
   land: string
   durationMs: number
-  storyCount: number
+  language: Language
   onLandChange: (land: string) => void
   onSave: (preferences: Preferences) => void
 }
@@ -33,11 +49,12 @@ interface SlidingWordsProps {
   max: number
   value: number
   rangeLabel: string
+  instruction: string
   formatValue: (value: number) => string
   onChange: (value: number) => void
 }
 
-function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onChange }: SlidingWordsProps) {
+function SlidingWords({ id, label, min, max, value, rangeLabel, instruction, formatValue, onChange }: SlidingWordsProps) {
   const [offset, setOffset] = useState(0)
   const drag = useRef<{ pointerId: number; startY: number; startValue: number; lastValue: number } | null>(null)
   const safeValue = Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : min
@@ -118,14 +135,15 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
           <p className="h-12 flex items-center justify-center text-lg text-neutral-400">{next || '\u00a0'}</p>
         </div>
       </div>
-      <p className="text-sm leading-relaxed text-neutral-600">Swipe the words up or down.</p>
+      <p className="text-sm leading-relaxed text-neutral-600">{instruction}</p>
     </div>
   )
 }
 
-export default function Settings({ land, durationMs, storyCount, onLandChange, onSave }: SettingsProps) {
+export default function Settings({ land, durationMs, language, onLandChange, onSave }: SettingsProps) {
   const [timerHours, setTimerHours] = useState(() => Math.min(12, Math.max(1, Math.round(durationMs / 3_600_000))))
-  const [count, setCount] = useState(storyCount)
+  const [selectedLanguage, setSelectedLanguage] = useState<Language>(language)
+  const copy = getCopy(selectedLanguage)
 
   return (
     <div
@@ -141,51 +159,59 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
         className="sticky z-10 -mx-6 mb-8 flex items-center justify-between bg-[#F7F2E7] px-6 py-4"
         style={{ top: 'env(safe-area-inset-top)' }}
       >
-        <h1 className="text-2xl font-extrabold tracking-tight text-black">Settings</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-black">{copy.settings}</h1>
         <button
           className="min-h-11 min-w-11 rounded-lg border border-black bg-black px-4 py-2 text-base font-bold text-[#F7F2E7] touch-manipulation"
-          onClick={() => onSave({ durationMs: timerHours * 3_600_000, storyCount: count })}
-          aria-label="Confirm settings"
+          onClick={() => onSave({ durationMs: timerHours * 3_600_000, language: selectedLanguage })}
+          aria-label={copy.confirmSettings}
         >
-          Confirm
+          {copy.confirm}
         </button>
       </div>
 
       <section>
-        <h2 className="text-lg font-bold text-black">Refresh timer</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Swipe the words to choose between 1 and 12 hours.</p>
+        <h2 className="text-lg font-bold text-black">{copy.refreshTimer}</h2>
+        <p className="text-sm leading-relaxed text-black mt-1">{copy.timerHint}</p>
         <SlidingWords
           id="timer-words"
-          label="Timer in hours"
+          label={copy.timerLabel}
           min={1}
           max={12}
           value={timerHours}
-          rangeLabel="1–12 hours"
-          formatValue={hours => `${hours} ${hours === 1 ? 'hour' : 'hours'}`}
+          rangeLabel={copy.hoursRange}
+          instruction={copy.swipeInstruction}
+          formatValue={hours => `${hours} ${hours === 1 ? copy.hour : copy.hours}`}
           onChange={setTimerHours}
         />
       </section>
 
       <section className="mt-8">
-        <h2 className="text-lg font-bold text-black">Stories per refresh</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Swipe the words to choose 1–15 news stories. A reset quote is added separately.</p>
-        <SlidingWords
-          id="story-count-words"
-          label="Number of stories"
-          min={MIN_STORY_COUNT}
-          max={MAX_STORY_COUNT}
-          value={count}
-          rangeLabel="1–15 stories"
-          formatValue={value => `${value} ${value === 1 ? 'story' : 'stories'}`}
-          onChange={setCount}
-        />
+        <h2 className="text-lg font-bold text-black">{copy.fixedStoriesTitle}</h2>
+        <p className="text-sm leading-relaxed text-black mt-1">{copy.fixedStoriesHint}</p>
       </section>
 
       <section className="mt-8">
-        <h2 className="text-lg font-bold text-black mb-2">Country</h2>
-        <p className="text-base leading-relaxed text-black mb-6">
-          Stories from your region appear first and are marked as local, so you can spot them at a glance.
-        </p>
+        <h2 className="text-lg font-bold text-black mb-2">{copy.language}</h2>
+        <p className="text-base leading-relaxed text-black mb-4">{copy.languageHint}</p>
+        <div className="space-y-3">
+          {(['nl', 'en'] as Language[]).map(option => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={selectedLanguage === option}
+              className="flex min-h-11 w-full items-center rounded-lg border border-black px-4 py-3 text-left text-xl font-bold text-black touch-manipulation"
+              onClick={() => setSelectedLanguage(option)}
+            >
+              <span>{option === 'nl' ? 'Nederlands' : 'English'}</span>
+              {selectedLanguage === option && <span className="ml-auto text-sm">{copy.selected}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-bold text-black mb-2">{copy.country}</h2>
+        <p className="text-base leading-relaxed text-black mb-6">{copy.countryHint}</p>
         <div className="space-y-5">
           {LANDEN.map(country => (
             <button
@@ -194,14 +220,13 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
               onClick={() => onLandChange(country)}
             >
               <span className={`text-xl leading-snug ${land === country ? 'font-extrabold' : 'font-bold'} text-black`}>
-                {country}
+                {COUNTRY_LABELS[country][selectedLanguage]}
               </span>
-              {land === country && <span className="ml-auto text-sm text-black">Selected</span>}
+              {land === country && <span className="ml-auto text-sm text-black">{copy.selected}</span>}
             </button>
           ))}
         </div>
       </section>
-
     </div>
   )
 }

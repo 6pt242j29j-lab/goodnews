@@ -1,0 +1,11 @@
+[
+  {
+    "name": "ScienceDaily",
+    "url": "https://www.sciencedaily.com/rss/top/science.xml",
+    "language": "en",
+    "category": "science",
+    "allowedHosts": ["www.sciencedaily.com", "sciencedaily.com"],
+    "termsUrl": "https://www.sciencedaily.com/newsfeeds.htm",
+    "summaryMaxChars": 500
+  }
+]

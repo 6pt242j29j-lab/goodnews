@@ -1,0 +1,97 @@
+name: Daily story candidates
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: story-candidates
+  cancel-in-progress: false
+
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName --jq '.[].headRefName' | grep -q '^candidates/'; then
+            echo "An open candidate pull request already exists; skipping generation."
+            exit 0
+          fi
+          npm run refresh-candidates
+
+      - name: Test candidate generator
+        run: npm run test:python
+
+      - name: Test application
+        run: npm test
+
+      - name: Build application
+        run: npm run build
+
+      - name: Check for candidates
+        id: changes
+        run: |
+          if git diff --quiet -- public/data/stories.json scripts/seen-urls.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish review pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%Y-%m-%d)
+          branch="candidates/$day"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "Candidate branch $branch already exists; skipping."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -- public/data/stories.json scripts/seen-urls.json
+          git commit -m "Add story candidates $day"
+          git push -u origin "$branch"
+          cat > "$RUNNER_TEMP/candidate-pr-title.txt" <<'__PR_TITLE__'
+          Daily story candidates
+          __PR_TITLE__
+          cat > "$RUNNER_TEMP/candidate-pr-body.md" <<'__PR_BODY__'
+          ## Review required
+          - Up to 10 ScienceDaily candidates from the last 24 hours.
+          - No automatic positive-news filter is applied.
+          - Check relevance, tone, source link, summary and the ScienceDaily terms before merging.
+          - Merging replaces the current approved pool and starts the normal Pages deployment.
+
+          Source terms: https://www.sciencedaily.com/newsfeeds.htm
+          __PR_BODY__
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$(cat "$RUNNER_TEMP/candidate-pr-title.txt")" --body-file "$RUNNER_TEMP/candidate-pr-body.md"

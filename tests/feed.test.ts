@@ -5,7 +5,6 @@ import { QUOTES } from '../src/data/quotes.ts'
 import { STORIES } from '../src/data/stories.ts'
 import {
   clampDuration,
-  clampStoryCount,
   formatDurationLabel,
   formatRemainingTime,
   getNextStartIndex,
@@ -13,33 +12,65 @@ import {
   getStoryBatch,
   isLocalStory,
   quoteToStory,
+  STORIES_PER_REFRESH,
 } from '../src/lib/feed.ts'
+import {
+  filterByLanguage,
+  getStoryLanguage,
+  loadStoryPool,
+  parseStoryPool,
+  STORY_POOL_STORAGE_KEY,
+} from '../src/lib/storyPool.ts'
+import type { Story } from '../src/types.ts'
 
-test('story count is limited to 1–15', () => {
-  assert.equal(clampStoryCount(0), 1)
-  assert.equal(clampStoryCount(1), 1)
-  assert.equal(clampStoryCount(15), 15)
-  assert.equal(clampStoryCount(16), 15)
-  assert.equal(clampStoryCount(3.6), 4)
-  assert.equal(clampStoryCount(Number.NaN), 1)
+function makeStory(overrides: Partial<Story> = {}): Story {
+  return {
+    id: 'story-1',
+    headline: 'Headline',
+    date: '2026-12-25',
+    source: 'Source',
+    sourceUrl: 'https://example.com/story',
+    body: ['Summary'],
+    countries: ['Global'],
+    photoColor: '#DDE8D5',
+    ...overrides,
+  }
+}
+
+function createStorage(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    values,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value) },
+  }
+}
+
+test('the app uses a fixed batch of five stories', () => {
+  const items = Array.from({ length: 20 }, (_, index) => index + 1)
+  assert.equal(STORIES_PER_REFRESH, 5)
+  assert.equal(getStoryBatch(items, 0, STORIES_PER_REFRESH).length, 5)
+  assert.deepEqual(getStoryBatch(items, 0, 0), [])
+  assert.equal(getStoryBatch(items, 0, 99).length, 20)
+  assert.deepEqual(getStoryBatch(items, 0, Number.NaN), [])
 })
 
 test('story batches wrap through the library', () => {
   const items = Array.from({ length: 20 }, (_, index) => index + 1)
-  const batch = getStoryBatch(items, 18, 15)
-  assert.equal(batch.length, 15)
-  assert.deepEqual(batch.slice(0, 4), [19, 20, 1, 2])
-  assert.equal(getNextStartIndex(0, 15, 20), 15)
-  assert.equal(getNextStartIndex(15, 15, 20), 10)
-  assert.deepEqual(getStoryBatch([], 0, 5), [])
+  const batch = getStoryBatch(items, 18, STORIES_PER_REFRESH)
+  assert.deepEqual(batch, [19, 20, 1, 2, 3])
+  assert.equal(getNextStartIndex(0, STORIES_PER_REFRESH, 20), 5)
+  assert.equal(getNextStartIndex(18, STORIES_PER_REFRESH, 20), 3)
+  assert.equal(getNextStartIndex(0, STORIES_PER_REFRESH, 0), 0)
+  assert.deepEqual(getStoryBatch([], 0, STORIES_PER_REFRESH), [])
 })
 
 test('dragging words changes values in the correct direction and respects bounds', () => {
-  assert.equal(getSlidingValue(5, -48, 1, 15), 6)
-  assert.equal(getSlidingValue(5, 48, 1, 15), 4)
-  assert.equal(getSlidingValue(5, -47, 1, 15), 5)
-  assert.equal(getSlidingValue(1, 48, 1, 15), 1)
-  assert.equal(getSlidingValue(15, -48, 1, 15), 15)
+  assert.equal(getSlidingValue(5, -48, 1, 12), 6)
+  assert.equal(getSlidingValue(5, 48, 1, 12), 4)
+  assert.equal(getSlidingValue(5, -47, 1, 12), 5)
+  assert.equal(getSlidingValue(1, 48, 1, 12), 1)
+  assert.equal(getSlidingValue(12, -48, 1, 12), 12)
 })
 
 test('timer and duration formatting', () => {
@@ -97,34 +128,95 @@ test('quotes become sourced article cards with philosopher context', () => {
     assert.equal(story.sourceUrl, quote.sourceUrl)
     assert.deepEqual(story.countries, ['Worldwide'])
     assert.equal(story.imageUrl, undefined)
+    assert.equal(getStoryLanguage(story), 'en')
   }
 })
 
-test('settings provides draggable words for both timer and story count', () => {
+test('story pools validate data and filter languages without translating', () => {
+  const dutch = makeStory({ id: 'nl', language: 'nl' })
+  const english = makeStory({ id: 'en', language: 'en', category: 'science' })
+  const legacy = makeStory({ id: 'legacy' })
+  const pool = { version: 1, updatedAt: null, stories: [dutch, english, legacy] }
+  assert.deepEqual(parseStoryPool(pool), [dutch, english, legacy])
+  assert.equal(getStoryLanguage(legacy), 'en')
+  assert.deepEqual(filterByLanguage(pool.stories, 'nl').map(story => story.id), ['nl'])
+  assert.deepEqual(filterByLanguage(pool.stories, 'en').map(story => story.id), ['en', 'legacy'])
+  assert.throws(() => parseStoryPool({ version: 2, stories: [] }))
+  assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory({ sourceUrl: 'http://unsafe.example' })] }))
+  assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), language: 'de' }] }))
+  const actualPool = JSON.parse(readFileSync(new URL('../public/data/stories.json', import.meta.url), 'utf8'))
+  assert.deepEqual(parseStoryPool(actualPool), [])
+})
+
+test('a fresh story pool is validated and cached', async () => {
+  const storage = createStorage()
+  const story = makeStory({ language: 'en', category: 'science' })
+  const fetcher = async () => new Response(JSON.stringify({ version: 1, stories: [story] }), { status: 200 })
+  const result = await loadStoryPool(fetcher as typeof fetch, storage)
+  assert.equal(result.fresh, true)
+  assert.deepEqual(result.stories, [story])
+  assert.ok(storage.values.has(STORY_POOL_STORAGE_KEY))
+})
+
+test('a failed refresh uses the last valid cached pool', async () => {
+  const story = makeStory({ language: 'en' })
+  const storage = createStorage({
+    [STORY_POOL_STORAGE_KEY]: JSON.stringify({ version: 1, stories: [story] }),
+  })
+  const fetcher = async () => { throw new Error('offline') }
+  const result = await loadStoryPool(fetcher as typeof fetch, storage)
+  assert.equal(result.fresh, false)
+  assert.deepEqual(result.stories, [story])
+})
+
+test('a failed refresh without cache returns an empty fallback', async () => {
+  const storage = createStorage()
+  const fetcher = async () => new Response('offline', { status: 503 })
+  const result = await loadStoryPool(fetcher as typeof fetch, storage)
+  assert.equal(result.fresh, false)
+  assert.deepEqual(result.stories, [])
+})
+
+test('settings keeps the timer wheel and removes story count choices', () => {
   const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
+  const i18n = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.ok(settings.includes('id="timer-words"'))
-  assert.ok(settings.includes('id="story-count-words"'))
   assert.ok(settings.includes('role="slider"'))
   assert.ok(settings.includes('onPointerDown'))
   assert.ok(settings.includes('onPointerMove'))
   assert.ok(settings.includes('onKeyDown'))
   assert.ok(settings.includes('aria-orientation="vertical"'))
   assert.ok(settings.includes('max={12}'))
-  assert.ok(settings.includes('rangeLabel="1–12 hours"'))
+  assert.ok(settings.includes('copy.hoursRange'))
+  assert.ok(settings.includes('copy.swipeInstruction'))
+  assert.ok(settings.includes('copy.fixedStoriesHint'))
+  assert.ok(settings.includes('aria-pressed'))
   assert.ok(settings.includes('transform 450ms ease-out'))
-  assert.ok(settings.includes('Confirm'))
-  assert.ok(settings.includes('Selected'))
-  assert.ok(settings.includes('aria-label="Confirm settings"'))
   assert.ok(settings.includes('env(safe-area-inset-top)'))
-  assert.ok(settings.includes('Swipe the words up or down.'))
-  assert.ok(!settings.includes('id="story-count"'))
+  assert.ok(i18n.includes('1–12 hours'))
+  assert.ok(i18n.includes('Swipe the words up or down.'))
+  assert.ok(i18n.includes('Five stories are shown each time.'))
+  assert.ok(app.includes('STORIES_PER_REFRESH'))
+  assert.ok(app.includes('loadStoryPool'))
+  assert.ok(!settings.includes('story-count-words'))
+  assert.ok(!settings.includes('storyCount'))
+  assert.ok(!settings.includes('MIN_STORY_COUNT'))
+  assert.ok(!settings.includes('MAX_STORY_COUNT'))
+  assert.ok(!app.includes('storyCount'))
   assert.ok(!settings.includes('Save and restart timer'))
   assert.ok(!settings.includes('Back without saving'))
-  assert.ok(!settings.includes('formatDurationLabel'))
   assert.ok(!settings.includes('custom-minutes'))
   assert.ok(!settings.includes('type="range"'))
-  assert.ok(!settings.includes('TIMER_PRESETS'))
-  assert.ok(!settings.includes('STORY_PRESETS'))
+})
+
+test('the service worker uses network-first for story data', () => {
+  const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
+  assert.ok(worker.includes("const CACHE = 'goodnews-v9'"))
+  assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
+  const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
+  assert.ok(dataBlock.includes('fetch(request)'))
+  assert.ok(dataBlock.includes('caches.match(request)'))
 })
 
 test('source files contain no emojis or emoji-like interface symbols', () => {
