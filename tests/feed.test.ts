@@ -75,3 +75,13 @@ test('quotes become sourced article cards with philosopher context', () => {
     assert.equal(story.sourceUrl, quote.sourceUrl)
   }
 })
+
+test('settings provides vertical sliders for both timer and story count', () => {
+  const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
+  assert.ok(settings.includes('id="timer-slider"'))
+  assert.ok(settings.includes('id="story-count-slider"'))
+  assert.ok(settings.includes('type="range"'))
+  assert.ok(settings.includes('aria-orientation="vertical"'))
+  assert.ok(!settings.includes('TIMER_PRESETS'))
+  assert.ok(!settings.includes('STORY_PRESETS'))
+})
