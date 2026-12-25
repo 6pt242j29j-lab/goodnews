@@ -24,7 +24,6 @@ interface SettingsProps {
   storyCount: number
   onLandChange: (land: string) => void
   onSave: (preferences: Preferences) => void
-  onClose: () => void
 }
 
 interface SlidingWordsProps {
@@ -119,32 +118,42 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, formatValue, onC
           <p className="h-12 flex items-center justify-center text-lg text-neutral-400">{next || '\u00a0'}</p>
         </div>
       </div>
-      <p className="text-xs leading-relaxed text-neutral-600">Drag the words up or down, or use the arrow keys.</p>
+      <p className="text-sm leading-relaxed text-neutral-600">Swipe the words up or down.</p>
     </div>
   )
 }
 
-export default function Settings({ land, durationMs, storyCount, onLandChange, onSave, onClose }: SettingsProps) {
+export default function Settings({ land, durationMs, storyCount, onLandChange, onSave }: SettingsProps) {
   const [timerHours, setTimerHours] = useState(() => Math.min(12, Math.max(1, Math.round(durationMs / 3_600_000))))
   const [count, setCount] = useState(storyCount)
-  const validCount = Number.isInteger(count) && count >= MIN_STORY_COUNT && count <= MAX_STORY_COUNT
-  const canSave = validCount
 
   return (
     <div
       className="min-h-screen max-w-xl mx-auto px-6 py-10"
-      style={{ background: '#F7F2E7', fontFamily: '"Times New Roman", Times, serif' }}
+      style={{
+        background: '#F7F2E7',
+        fontFamily: '"Times New Roman", Times, serif',
+        paddingTop: 'max(2.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))',
+      }}
     >
-      <div className="flex justify-between items-center mb-8">
+      <div
+        className="sticky z-10 -mx-6 mb-8 flex items-center justify-between bg-[#F7F2E7] px-6 py-4"
+        style={{ top: 'env(safe-area-inset-top)' }}
+      >
         <h1 className="text-2xl font-extrabold tracking-tight text-black">Settings</h1>
-        <button className="text-xl font-bold text-black cursor-pointer" onClick={onClose} aria-label="Back without saving">
-          ←
+        <button
+          className="min-h-11 min-w-11 rounded-lg border border-black bg-black px-4 py-2 text-base font-bold text-[#F7F2E7] touch-manipulation"
+          onClick={() => onSave({ durationMs: timerHours * 3_600_000, storyCount: count })}
+          aria-label="Confirm settings"
+        >
+          ✓ Confirm
         </button>
       </div>
 
       <section>
         <h2 className="text-lg font-bold text-black">Refresh timer</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Drag the words to choose between 1 and 12 hours.</p>
+        <p className="text-sm leading-relaxed text-black mt-1">Swipe the words to choose between 1 and 12 hours.</p>
         <SlidingWords
           id="timer-words"
           label="Timer in hours"
@@ -159,7 +168,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
 
       <section className="mt-8">
         <h2 className="text-lg font-bold text-black">Stories per refresh</h2>
-        <p className="text-sm leading-relaxed text-black mt-1">Drag the words to choose 1–15 news stories. A reset quote is added separately.</p>
+        <p className="text-sm leading-relaxed text-black mt-1">Swipe the words to choose 1–15 news stories. A reset quote is added separately.</p>
         <SlidingWords
           id="story-count-words"
           label="Number of stories"
@@ -170,19 +179,6 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           formatValue={value => `${value} ${value === 1 ? 'story' : 'stories'}`}
           onChange={setCount}
         />
-        <label className="block mt-4 text-sm font-bold text-black" htmlFor="story-count">
-          Exact number (1–15)
-        </label>
-        <input
-          id="story-count"
-          type="number"
-          min={MIN_STORY_COUNT}
-          max={MAX_STORY_COUNT}
-          value={Number.isNaN(count) ? '' : count}
-          onChange={event => setCount(event.target.valueAsNumber)}
-          className="mt-2 w-full rounded-lg border border-black bg-transparent px-3 py-2 text-base text-black"
-        />
-        {!validCount && <p className="text-sm text-black mt-2">Enter a whole number between 1 and 15.</p>}
       </section>
 
       <section className="mt-8">
@@ -194,7 +190,7 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
           {LANDEN.map(item => (
             <button
               key={item.country}
-              className={`flex items-center gap-3 w-full text-left cursor-pointer pb-5 ${item.country !== 'Mexico' ? 'border-b border-black' : ''}`}
+              className={`flex min-h-11 items-center gap-3 w-full text-left cursor-pointer pb-5 touch-manipulation ${item.country !== 'Mexico' ? 'border-b border-black' : ''}`}
               onClick={() => onLandChange(item.country)}
             >
               <span className="text-2xl" aria-hidden>{item.flag}</span>
@@ -207,13 +203,6 @@ export default function Settings({ land, durationMs, storyCount, onLandChange, o
         </div>
       </section>
 
-      <button
-        className="mt-8 w-full rounded-lg border border-black bg-black px-4 py-3 font-bold text-[#F7F2E7] disabled:opacity-40"
-        disabled={!canSave}
-        onClick={() => onSave({ durationMs: timerHours * 3_600_000, storyCount: count })}
-      >
-        Save and restart timer
-      </button>
     </div>
   )
 }

@@ -280,7 +280,6 @@ export default function App() {
         storyCount={storyCount}
         onLandChange={kies}
         onSave={savePreferences}
-        onClose={() => setInstellingen(false)}
       />
     )
   }
