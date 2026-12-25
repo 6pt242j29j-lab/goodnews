@@ -96,6 +96,8 @@ test('settings provides draggable words for both timer and story count', () => {
   assert.ok(settings.includes('aria-orientation="vertical"'))
   assert.ok(settings.includes('max={12}'))
   assert.ok(settings.includes('rangeLabel="1–12 hours"'))
+  assert.ok(settings.includes('transform 450ms ease-out'))
+  assert.ok(!settings.includes('formatDurationLabel'))
   assert.ok(!settings.includes('custom-minutes'))
   assert.ok(!settings.includes('type="range"'))
   assert.ok(!settings.includes('TIMER_PRESETS'))
