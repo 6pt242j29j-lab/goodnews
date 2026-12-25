@@ -13,9 +13,8 @@ export interface Story {
   sourceUrl: string
   body: string[]
   chart?: { data: { name: string; value: number }[]; note: string }
-  flags: { flag: string; country: string }[]
+  countries: string[]
   photoColor: string
-  photoEmoji: string
   imageUrl?: string
   imageAlt?: string
   imageCredit?: ImageCredit

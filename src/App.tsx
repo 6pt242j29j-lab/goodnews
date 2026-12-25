@@ -10,6 +10,7 @@ import {
   formatRemainingTime,
   getNextStartIndex,
   getStoryBatch,
+  isLocalStory,
   quoteToStory,
 } from './lib/feed'
 import type { Preferences, Quote, Story } from './types'
@@ -92,10 +93,22 @@ function Photo({ story }: { story: Story }) {
         />
       ) : (
         <div
-          className="w-full rounded-lg flex items-center justify-center"
+          className="w-full rounded-lg flex flex-col items-center justify-center text-neutral-700"
           style={{ background: story.photoColor, height: 180 }}
         >
-          <span className="text-5xl" aria-hidden>{story.photoEmoji}</span>
+          <svg
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            className="h-10 w-10"
+            aria-hidden="true"
+          >
+            <rect x="6" y="8" width="36" height="32" rx="2" />
+            <circle cx="17" cy="18" r="3" />
+            <path d="M8 36l10-10 7 7 6-6 9 9" />
+          </svg>
+          <span className="mt-2 text-sm">Image unavailable</span>
         </div>
       )}
       <figcaption className="text-xs text-neutral-600 mt-1" style={{ fontFamily: '"Times New Roman", Times, serif' }}>
@@ -164,7 +177,7 @@ function ResetChoice({ quote, onStories, onQuote, onSettings }: {
           <h1 className="text-2xl font-extrabold text-black">Time for something good</h1>
           <p className="text-lg font-bold tabular-nums text-black mt-2">00:00:00</p>
         </div>
-        <button className="text-lg font-bold text-black cursor-pointer" onClick={onSettings}>⚙ Settings</button>
+        <button className="text-lg font-bold text-black cursor-pointer" onClick={onSettings}>Settings</button>
       </div>
       <p className="text-base leading-relaxed text-black mt-6">
         Your timer has reset. Choose what happens next. This quote is always added as an article after a reset.
@@ -188,7 +201,7 @@ function QuoteView({ quote, onBack }: { quote: Quote; onBack: () => void }) {
       className="min-h-screen max-w-xl mx-auto px-6 py-10"
       style={{ background: '#F7F2E7', fontFamily: '"Times New Roman", Times, serif' }}
     >
-      <button className="text-lg font-bold text-black cursor-pointer" onClick={onBack}>← Back to stories</button>
+      <button className="text-lg font-bold text-black cursor-pointer" onClick={onBack}>Back to stories</button>
       <article className="mt-8">
         <h1 className="text-3xl font-extrabold leading-tight text-black">“{quote.text}”</h1>
         <p className="text-sm text-neutral-600 mt-3">{quote.author} · {quote.lifespan}</p>
@@ -236,10 +249,7 @@ export default function App() {
   const feedQuote = feedQuoteIndex === null ? null : QUOTES[feedQuoteIndex % QUOTES.length]
   const batch = getStoryBatch(STORIES, batchStart, storyCount)
 
-  const isLokaal = (story: Story) =>
-    land !== 'Worldwide' && story.flags.some(flag => flag.country === land || flag.country === 'European Union')
-
-  const verhalen = [...batch].sort((a, b) => Number(isLokaal(b)) - Number(isLokaal(a)))
+  const verhalen = [...batch].sort((a, b) => Number(isLocalStory(b, land)) - Number(isLocalStory(a, land)))
   if (feedQuote) verhalen.unshift(quoteToStory(feedQuote))
 
   const savePreferences = (preferences: Preferences) => {
@@ -307,7 +317,7 @@ export default function App() {
       <div className="flex justify-between items-start mb-8">
         <h1 className="text-2xl font-extrabold tracking-tight text-black">Good news</h1>
         <button className="text-lg font-bold text-black cursor-pointer" onClick={() => setInstellingen(true)} aria-label="Open settings">
-          ⚙ Settings
+          Settings
         </button>
       </div>
       <div className="space-y-8">
@@ -326,13 +336,8 @@ export default function App() {
               aria-expanded={isOpen}
               className={`cursor-pointer select-none pb-8 ${index < verhalen.length - 1 ? 'border-b border-black' : ''}`}
             >
-              <h2 className="text-xl font-bold leading-snug text-black">
-                {story.flags.map(flag => (
-                  <span key={flag.country} className="mr-1" aria-label={flag.country}>{flag.flag}</span>
-                ))}
-                {story.headline}
-              </h2>
-              {isLokaal(story) && <p className="text-sm text-black mt-1 italic">Local</p>}
+              <h2 className="text-xl font-bold leading-snug text-black">{story.headline}</h2>
+              {isLocalStory(story, land) && <p className="text-sm text-black mt-1 italic">Local</p>}
               <AnimatePresence initial={false}>
                 {isOpen && (
                   <motion.div
@@ -346,7 +351,7 @@ export default function App() {
                     <p className="text-xs text-neutral-600 mb-2 pt-2">
                       {story.date} · <a href={story.sourceUrl} target="_blank" rel="noreferrer" className="underline">{story.source}</a>
                     </p>
-                    <Photo story={story} />
+                    {story.imageUrl && <Photo story={story} />}
                     {story.body.map((paragraph, paragraphIndex) => (
                       <p key={paragraphIndex} className="text-base leading-relaxed text-black">{paragraph}</p>
                     ))}

@@ -12,6 +12,7 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 - A sourced nature quote after every reset, always included as an article with philosopher context.
 - Local Pexels photographs matched to each story, with image context, photographer credits and license links.
 - Country preferences and settings persisted in `localStorage`.
+- A text-only interface without emojis, using plain labels and a simple SVG image placeholder.
 
 The story library is curated and rotates through subsequent selections; it does not fetch live news. Stock photographs do not necessarily depict the exact event or location in the article. See `public/images/stories/ATTRIBUTION.md` for full credits and context.
 
