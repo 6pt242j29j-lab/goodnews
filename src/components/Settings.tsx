@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { getSlidingValue } from '../lib/feed'
 import { getCopy } from '../lib/i18n'
-import type { Language, Preferences } from '../types'
+import type { FontScale, Language, Preferences } from '../types'
 
 const LANDEN = [
   'Worldwide',
@@ -38,6 +38,7 @@ interface SettingsProps {
   land: string
   durationMs: number
   language: Language
+  fontScale: FontScale
   onLandChange: (land: string) => void
   onSave: (preferences: Preferences) => void
 }
@@ -140,9 +141,10 @@ function SlidingWords({ id, label, min, max, value, rangeLabel, instruction, for
   )
 }
 
-export default function Settings({ land, durationMs, language, onLandChange, onSave }: SettingsProps) {
+export default function Settings({ land, durationMs, language, fontScale, onLandChange, onSave }: SettingsProps) {
   const [timerHours, setTimerHours] = useState(() => Math.min(12, Math.max(1, Math.round(durationMs / 3_600_000))))
   const [selectedLanguage, setSelectedLanguage] = useState<Language>(language)
+  const [selectedFontScale, setSelectedFontScale] = useState<FontScale>(fontScale)
   const copy = getCopy(selectedLanguage)
 
   return (
@@ -162,7 +164,11 @@ export default function Settings({ land, durationMs, language, onLandChange, onS
         <h1 className="text-2xl font-extrabold tracking-tight text-black">{copy.settings}</h1>
         <button
           className="min-h-11 min-w-11 rounded-lg border border-black bg-black px-4 py-2 text-base font-bold text-[#F7F2E7] touch-manipulation"
-          onClick={() => onSave({ durationMs: timerHours * 3_600_000, language: selectedLanguage })}
+          onClick={() => onSave({
+            durationMs: timerHours * 3_600_000,
+            language: selectedLanguage,
+            fontScale: selectedFontScale,
+          })}
           aria-label={copy.confirmSettings}
         >
           {copy.confirm}
@@ -204,6 +210,25 @@ export default function Settings({ land, durationMs, language, onLandChange, onS
             >
               <span>{option === 'nl' ? 'Nederlands' : 'English'}</span>
               {selectedLanguage === option && <span className="ml-auto text-sm">{copy.selected}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-lg font-bold text-black mb-2">{copy.textSize}</h2>
+        <p className="text-base leading-relaxed text-black mb-4">{copy.textSizeHint}</p>
+        <div className="space-y-3">
+          {(['standard', 'large'] as FontScale[]).map(option => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={selectedFontScale === option}
+              className="flex min-h-11 w-full items-center rounded-lg border border-black px-4 py-3 text-left text-xl font-bold text-black touch-manipulation"
+              onClick={() => setSelectedFontScale(option)}
+            >
+              <span>{option === 'standard' ? copy.standardText : copy.largeText}</span>
+              {selectedFontScale === option && <span className="ml-auto text-sm">{copy.selected}</span>}
             </button>
           ))}
         </div>

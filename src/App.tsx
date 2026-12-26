@@ -16,8 +16,10 @@ import {
 } from './lib/feed'
 import { getCopy } from './lib/i18n'
 import type { Copy } from './lib/i18n'
+import { addReadStoryId, parseReadStoryIds, READ_STORIES_STORAGE_KEY } from './lib/readStories'
+import { shareStory } from './lib/share'
 import { filterByLanguage, isLanguage, loadStoryPool } from './lib/storyPool'
-import type { Language, Preferences, Quote, Story } from './types'
+import type { FontScale, Language, Preferences, Quote, Story } from './types'
 
 const STORAGE_KEY = 'good-news-feed-v2'
 const DEFAULT_DURATION_MS = 12 * 60 * 60 * 1000
@@ -25,6 +27,7 @@ const DEFAULT_DURATION_MS = 12 * 60 * 60 * 1000
 interface StoredFeed {
   durationMs: number
   language: Language
+  fontScale: FontScale
   timerEndsAt: number
   batchStart: number
   cycle: number
@@ -39,6 +42,7 @@ function loadFeed(): StoredFeed {
   const fallback: StoredFeed = {
     durationMs: DEFAULT_DURATION_MS,
     language: getPreferredLanguage(),
+    fontScale: 'standard',
     timerEndsAt: Date.now() + DEFAULT_DURATION_MS,
     batchStart: 0,
     cycle: 0,
@@ -51,6 +55,7 @@ function loadFeed(): StoredFeed {
     return {
       durationMs,
       language: isLanguage(parsed.language) ? parsed.language : getPreferredLanguage(),
+      fontScale: parsed.fontScale === 'large' ? 'large' : 'standard',
       timerEndsAt: typeof parsed.timerEndsAt === 'number' && Number.isFinite(parsed.timerEndsAt)
         ? parsed.timerEndsAt
         : Date.now() + durationMs,
@@ -66,6 +71,14 @@ function loadFeed(): StoredFeed {
     }
   } catch {
     return fallback
+  }
+}
+
+function loadReadStories(): string[] {
+  try {
+    return parseReadStoryIds(JSON.parse(localStorage.getItem(READ_STORIES_STORAGE_KEY) ?? 'null'))
+  } catch {
+    return []
   }
 }
 
@@ -231,6 +244,7 @@ export default function App() {
   const [initial] = useState(loadFeed)
   const [durationMs, setDurationMs] = useState(initial.durationMs)
   const [language, setLanguage] = useState<Language>(initial.language)
+  const [fontScale, setFontScale] = useState<FontScale>(initial.fontScale)
   const [timerEndsAt, setTimerEndsAt] = useState(initial.timerEndsAt)
   const [batchStart, setBatchStart] = useState(initial.batchStart)
   const [cycle, setCycle] = useState(initial.cycle)
@@ -244,6 +258,8 @@ export default function App() {
   const [poolError, setPoolError] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const storyElements = useRef(new Map<Story['id'], HTMLDivElement>())
+  const [readStoryIds, setReadStoryIds] = useState<string[]>(loadReadStories)
+  const [shareFeedback, setShareFeedback] = useState<{ id: Story['id']; message: string } | null>(null)
   const { land, kies } = useLand()
   const copy = getCopy(language)
 
@@ -265,7 +281,9 @@ export default function App() {
   }, [refreshStoryPool])
 
   useEffect(() => {
+    setShareFeedback(null)
     if (open === null) return
+    setReadStoryIds(current => addReadStoryId(current, open))
     const frame = requestAnimationFrame(() => {
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       storyElements.current.get(open)?.scrollIntoView(getStoryScrollOptions(reducedMotion))
@@ -274,16 +292,29 @@ export default function App() {
   }, [open])
 
   useEffect(() => {
+    try {
+      localStorage.setItem(READ_STORIES_STORAGE_KEY, JSON.stringify(readStoryIds))
+    } catch {}
+  }, [readStoryIds])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const previous = root.style.fontSize
+    root.style.fontSize = fontScale === 'large' ? '112.5%' : '100%'
+    return () => { root.style.fontSize = previous }
+  }, [fontScale])
+
+  useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(interval)
   }, [])
 
   useEffect(() => {
     try {
-      const stored: StoredFeed = { durationMs, language, timerEndsAt, batchStart, cycle, feedQuoteIndex }
+      const stored: StoredFeed = { durationMs, language, fontScale, timerEndsAt, batchStart, cycle, feedQuoteIndex }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
     } catch {}
-  }, [durationMs, language, timerEndsAt, batchStart, cycle, feedQuoteIndex])
+  }, [durationMs, language, fontScale, timerEndsAt, batchStart, cycle, feedQuoteIndex])
 
   const remainingMs = Math.max(0, timerEndsAt - now)
   const expired = remainingMs === 0
@@ -297,10 +328,31 @@ export default function App() {
   const verhalen = [...batch].sort((a, b) => Number(isLocalStory(b, land)) - Number(isLocalStory(a, land)))
   if (feedQuote) verhalen.unshift(quoteToStory(feedQuote))
 
+  const handleShare = async (story: Story) => {
+    setShareFeedback(null)
+    const result = await shareStory(
+      { title: story.headline, url: story.sourceUrl },
+      {
+        share: navigator.share ? target => navigator.share(target) : undefined,
+        copyText: navigator.clipboard ? text => navigator.clipboard.writeText(text) : undefined,
+      },
+    )
+    if (result === 'cancelled') return
+    const message = result === 'shared'
+      ? copy.shared
+      : result === 'copied'
+        ? copy.linkCopied
+        : result === 'unavailable'
+          ? copy.shareUnavailable
+          : copy.shareError
+    setShareFeedback({ id: story.id, message })
+  }
+
   const savePreferences = (preferences: Preferences) => {
     const nextDuration = clampDuration(preferences.durationMs)
     setDurationMs(nextDuration)
     setLanguage(preferences.language)
+    setFontScale(preferences.fontScale)
     setBatchStart(0)
     setTimerEndsAt(Date.now() + nextDuration)
     setNow(Date.now())
@@ -349,6 +401,7 @@ export default function App() {
         land={land}
         durationMs={durationMs}
         language={language}
+        fontScale={fontScale}
         onLandChange={kies}
         onSave={savePreferences}
       />
@@ -399,6 +452,7 @@ export default function App() {
       <div className="space-y-8">
         {verhalen.map((story, index) => {
           const isOpen = open === story.id
+          const isRead = readStoryIds.includes(String(story.id))
           return (
             <motion.div
               key={story.id}
@@ -416,8 +470,11 @@ export default function App() {
               aria-expanded={isOpen}
               className={`scroll-mt-4 cursor-pointer select-none pb-8 ${index < verhalen.length - 1 ? 'border-b border-black' : ''}`}
             >
-              <h2 className="text-xl font-bold leading-snug text-black">{story.headline}</h2>
+              <h2 className={`text-xl leading-snug ${isRead ? 'font-medium text-neutral-600' : 'font-bold text-black'}`}>
+                {story.headline}
+              </h2>
               <div className="flex gap-3">
+                {isRead && <p className="text-sm text-neutral-600 mt-1 italic">{copy.read}</p>}
                 {isLocalStory(story, land) && <p className="text-sm text-black mt-1 italic">{copy.local}</p>}
                 {story.category === 'science' && <p className="text-sm text-black mt-1 italic">{copy.science}</p>}
               </div>
@@ -434,6 +491,19 @@ export default function App() {
                     <p className="text-xs text-neutral-600 mb-2 pt-2">
                       {story.date} · <a href={story.sourceUrl} target="_blank" rel="noreferrer" className="underline">{story.source}</a>
                     </p>
+                    <button
+                      type="button"
+                      className="min-h-11 mb-3 rounded-lg border border-black px-4 py-2 text-sm font-bold text-black touch-manipulation"
+                      onClick={event => {
+                        event.stopPropagation()
+                        void handleShare(story)
+                      }}
+                    >
+                      {copy.share}
+                    </button>
+                    {shareFeedback?.id === story.id && (
+                      <p role="status" className="text-sm leading-relaxed text-neutral-700 mb-3">{shareFeedback.message}</p>
+                    )}
                     {story.imageUrl && <Photo story={story} copy={copy} />}
                     {story.body.map((paragraph, paragraphIndex) => (
                       <p key={paragraphIndex} className="text-base leading-relaxed text-black">{paragraph}</p>

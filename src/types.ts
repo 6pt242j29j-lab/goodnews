@@ -1,4 +1,5 @@
 export type Language = 'nl' | 'en'
+export type FontScale = 'standard' | 'large'
 
 export interface ImageCredit {
   author: string
@@ -38,4 +39,5 @@ export interface Quote {
 export interface Preferences {
   durationMs: number
   language: Language
+  fontScale: FontScale
 }
