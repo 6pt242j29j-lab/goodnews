@@ -13,6 +13,10 @@ function normalizeCount(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0
 }
 
+export function getStoryScrollOptions(reducedMotion: boolean): ScrollIntoViewOptions {
+  return { behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }
+}
+
 export function getStoryBatch<T>(items: readonly T[], startIndex: number, count: number): T[] {
   if (items.length === 0) return []
   const normalizedStart = Number.isFinite(startIndex) ? Math.trunc(startIndex) : 0
