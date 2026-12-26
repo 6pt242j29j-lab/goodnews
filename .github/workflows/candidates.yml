@@ -40,12 +40,24 @@ jobs:
       - name: Generate candidates
         env:
           GH_TOKEN: ${{ github.token }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_MODEL: ${{ vars.MISTRAL_MODEL }}
         run: |
           if gh pr list --repo "$GITHUB_REPOSITORY" --state open --json headRefName --jq '.[].headRefName' | grep -q '^candidates/'; then
             echo "An open candidate pull request already exists; skipping generation."
             exit 0
           fi
-          npm run refresh-candidates
+          npm run refresh-candidates -- --review --review-file "$RUNNER_TEMP/candidate-review.md"
+
+      - name: Publish AI review summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/candidate-review.md" ]; then
+            {
+              printf '\n## AI review\n\n'
+              cat "$RUNNER_TEMP/candidate-review.md"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Test candidate generator
         run: npm run test:python
@@ -86,11 +98,23 @@ jobs:
           Daily story candidates
           __PR_TITLE__
           cat > "$RUNNER_TEMP/candidate-pr-body.md" <<'__PR_BODY__'
+          ## Summary
+          - Daily ScienceDaily candidates from the last 24 hours, with at most 10 model evaluations.
+          - Only candidates marked as retained are written to the approved story pool.
+
+          ## AI review
+          __PR_BODY__
+          cat "$RUNNER_TEMP/candidate-review.md" >> "$RUNNER_TEMP/candidate-pr-body.md"
+          cat >> "$RUNNER_TEMP/candidate-pr-body.md" <<'__PR_BODY__'
+
           ## Review required
-          - Up to 10 ScienceDaily candidates from the last 24 hours.
-          - No automatic positive-news filter is applied.
-          - Check relevance, tone, source link, summary and the ScienceDaily terms before merging.
+          - The AI review table lists every evaluated candidate, including rejected stories.
+          - Model selection is advisory; check every decision, reason, tone, summary and source link before merging.
+          - Only IDs, titles, short summaries and source URLs were sent to the model; no full articles were sent.
           - Merging replaces the current approved pool and starts the normal Pages deployment.
+
+          ## Verification
+          - Python tests, Node tests and the production build passed before this PR was opened.
 
           Source terms: https://www.sciencedaily.com/newsfeeds.htm
           __PR_BODY__

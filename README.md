@@ -34,13 +34,29 @@ The script:
 - never downloads full articles or photographs;
 - leaves the existing pool unchanged when fetching fails or no new candidates are available.
 
-The daily GitHub Actions workflow runs at 06:17 UTC and opens a review pull request. It does not apply a positive-news filter and does not push to `main`. Generation is skipped when a candidate branch or an open candidate pull request already exists. Merging a candidate PR replaces the current approved pool and starts the normal Pages deployment.
+The daily GitHub Actions workflow runs at 06:17 UTC and opens a review pull request. It makes one optional Mistral Chat Completions request with strict JSON output to evaluate the selected candidates. The model receives only IDs, titles, short summaries and source URLs, never full articles. Its selection is advisory: a person must review every decision before merging. The workflow does not push to `main`. Generation is skipped when a candidate branch or an open candidate pull request already exists. Merging a candidate PR replaces the current approved pool and starts the normal Pages deployment.
 
-Run the generator manually with:
+### Mistral review and review location
+
+Before enabling the reviewed workflow, add `MISTRAL_API_KEY` as a GitHub Actions secret. The optional `MISTRAL_MODEL` variable overrides the default `mistral-small-latest` model. The API key is read from the environment and is never written to the repository or logs.
+
+The **AI review** table appears in both the candidate PR description and the GitHub Actions run summary. It lists every evaluated candidate, including rejected stories, with the model's decision, short reason and source link. Rejected stories are not added to the app pool. Feed URLs are marked as seen after a successful run, including rejected and unselected candidates. When every evaluated candidate is rejected, the pool stays unchanged and the PR can contain only the seen-data update plus the review table.
+
+The request uses `temperature: 0` and a strict JSON schema. Unknown, missing or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed: the pool and seen data are not changed and no candidate PR is opened.
+
+Run the generator manually without AI review with:
 
 ```sh
 npm run refresh-candidates
 ```
+
+To make a real Mistral API request, first set `MISTRAL_API_KEY` in your local environment, optionally set `MISTRAL_MODEL`, and then run:
+
+```sh
+npm run refresh-candidates -- --review --review-file /tmp/goodnews-review.md
+```
+
+This reviewed command uses your API budget and can incur costs. The Markdown report is written to the path passed with `--review-file`.
 
 This updates `public/data/stories.json` and `scripts/seen-urls.json`. To write both to temporary files instead:
 
