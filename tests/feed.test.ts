@@ -162,7 +162,22 @@ test('story pools validate data and filter languages without translating', () =>
   assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory({ sourceUrl: 'http://unsafe.example' })] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), language: 'de' }] }))
   const actualPool = JSON.parse(readFileSync(new URL('../public/data/stories.json', import.meta.url), 'utf8'))
-  assert.deepEqual(parseStoryPool(actualPool), [])
+  const actualStories = parseStoryPool(actualPool)
+  assert.ok(actualStories.length <= 10)
+  assert.equal(new Set(actualStories.map(story => story.sourceUrl)).size, actualStories.length)
+})
+
+test('candidate workflow accepts empty and nonempty pools up to ten stories', () => {
+  assert.deepEqual(parseStoryPool({ version: 1, stories: [] }), [])
+  const stories = Array.from({ length: 10 }, (_, index) => makeStory({
+    id: `candidate-${index}`,
+    sourceUrl: `https://example.com/candidate-${index}`,
+    category: 'science',
+  }))
+  const pool = { version: 1, updatedAt: '2026-12-26T07:00:00Z', stories }
+  const parsed = parseStoryPool(pool)
+  assert.equal(parsed.length, 10)
+  assert.equal(new Set(parsed.map(story => story.sourceUrl)).size, 10)
 })
 
 test('a fresh story pool is validated and cached', async () => {
