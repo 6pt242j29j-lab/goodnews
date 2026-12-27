@@ -34,7 +34,7 @@ The script:
 - never downloads full articles or photographs;
 - leaves the existing pool unchanged when fetching fails or no new candidates are available.
 
-The daily GitHub Actions workflow runs at 06:17 UTC and opens a review pull request. It makes one optional Mistral Chat Completions request with strict JSON output to evaluate the selected candidates. The model receives only IDs, titles, short summaries and source URLs, never full articles. Its selection is advisory: a person must review every decision before merging. The workflow does not push to `main`. Generation is skipped when a candidate branch or an open candidate pull request already exists. Merging a candidate PR replaces the current approved pool and starts the normal Pages deployment.
+The daily GitHub Actions workflow runs at 06:17 UTC and opens a review pull request. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Its selection is advisory: a person must review every decision before merging. The workflow does not push to `main`. Generation is skipped when a candidate branch or an open candidate pull request already exists. Merging a candidate PR replaces the current approved pool and starts the normal Pages deployment.
 
 ### Mistral review and review location
 
@@ -42,7 +42,7 @@ Before enabling the reviewed workflow, add `MISTRAL_API_KEY` as a GitHub Actions
 
 The **AI review** table appears in both the candidate PR description and the GitHub Actions run summary. It lists every evaluated candidate, including rejected stories, with the model's decision, short reason and source link. Rejected stories are not added to the app pool. Feed URLs are marked as seen after a successful run, including rejected and unselected candidates. When every evaluated candidate is rejected, the pool stays unchanged and the PR can contain only the seen-data update plus the review table.
 
-The request uses `temperature: 0` and a strict JSON schema. Unknown, missing or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed: the pool and seen data are not changed and no candidate PR is opened.
+The request uses `temperature: 0`, a strict JSON schema and explicit instructions to return every ID. Unknown or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed without a retry. Missing IDs trigger exactly one retry with only those candidates. If the retry is also incomplete or invalid, the pool and seen data are not changed and no candidate PR is opened.
 
 Run the generator manually without AI review with:
 

@@ -13,6 +13,7 @@ from scripts.refresh_stories import (
     parse_feed,
     render_review_markdown,
     request_review,
+    review_candidates,
     run,
     validate_reviews,
 )
@@ -82,6 +83,15 @@ def api_opener(reviews: list[dict], calls: list[tuple[object, int]]):
     return open_request
 
 
+def sequence_api_opener(payloads: list[dict], calls: list[tuple[object, int]]):
+    def open_request(request: object, timeout: int):
+        calls.append((request, timeout))
+        content = json.dumps(payloads[len(calls) - 1])
+        envelope = json.dumps({'choices': [{'message': {'content': content}}]}).encode('utf-8')
+        return io.BytesIO(envelope)
+    return open_request
+
+
 def candidate(story_id: str = 'story-id') -> dict:
     return {
         'id': story_id,
@@ -141,6 +151,8 @@ class ReviewStoriesTest(unittest.TestCase):
             payload = json.loads(request.data)
             self.assertEqual(payload['model'], 'test-model')
             self.assertEqual(payload['temperature'], 0)
+            self.assertEqual(payload['max_tokens'], 4_000)
+            self.assertIn('never omit a candidate', payload['messages'][0]['content'])
             self.assertEqual(payload['response_format']['type'], 'json_schema')
             self.assertTrue(payload['response_format']['json_schema']['strict'])
             supplied = json.loads(payload['messages'][1]['content'])['candidates']
@@ -250,6 +262,80 @@ class ReviewStoriesTest(unittest.TestCase):
                         model='test-model',
                         opener=offline,
                     )
+            self.assertEqual(output.read_text(encoding='utf-8'), EMPTY_POOL)
+            self.assertEqual(seen.read_text(encoding='utf-8'), seen_before)
+            self.assertFalse(report.exists())
+
+    def test_missing_reviews_retry_only_missing_ids_once(self):
+        candidates = [candidate('a'), candidate('b')]
+        first = {'reviews': [{'id': 'a', 'keep': True, 'reason': 'Good'}]}
+        second = {'reviews': [{'id': 'b', 'keep': False, 'reason': 'Not good'}]}
+        calls = []
+        entries = review_candidates(
+            candidates,
+            'test-key',
+            'test-model',
+            sequence_api_opener([first, second], calls),
+        )
+        self.assertEqual(len(calls), 2)
+        first_payload = json.loads(calls[0][0].data)
+        second_payload = json.loads(calls[1][0].data)
+        first_ids = {
+            story['id']
+            for story in json.loads(first_payload['messages'][1]['content'])['candidates']
+        }
+        second_ids = {
+            story['id']
+            for story in json.loads(second_payload['messages'][1]['content'])['candidates']
+        }
+        self.assertEqual(first_ids, {'a', 'b'})
+        self.assertEqual(second_ids, {'b'})
+        self.assertEqual(first_payload['max_tokens'], 4_000)
+        self.assertEqual(second_payload['max_tokens'], 4_000)
+        self.assertEqual([entry['keep'] for entry in entries], [True, False])
+
+    def test_invalid_first_review_is_not_retried(self):
+        invalid = {'reviews': [{'id': 'unknown', 'keep': True, 'reason': 'Unknown'}]}
+        calls = []
+        with self.assertRaises(ReviewError):
+            review_candidates(
+                [candidate('a')],
+                'test-key',
+                'test-model',
+                sequence_api_opener([invalid, {'reviews': []}], calls),
+            )
+        self.assertEqual(len(calls), 1)
+
+    def test_incomplete_retry_leaves_pool_seen_and_report_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = write_sources(root)
+            output = root / 'stories.json'
+            seen = root / 'seen.json'
+            report = root / 'review.md'
+            output.write_text(EMPTY_POOL, encoding='utf-8')
+            seen.write_text('{"version":1,"urls":[]}\n', encoding='utf-8')
+            seen_before = seen.read_text(encoding='utf-8')
+            xml = review_xml()
+            stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
+            first = {'reviews': [{'id': stories[0]['id'], 'keep': True, 'reason': 'Good'}]}
+            second = {'reviews': []}
+            calls = []
+            with patch('scripts.refresh_stories.fetch_text', return_value=xml):
+                with self.assertRaisesRegex(ReviewError, 'after retry'):
+                    run(
+                        sources,
+                        output,
+                        seen,
+                        10,
+                        24,
+                        review=True,
+                        review_path=report,
+                        api_key='test-key',
+                        model='test-model',
+                        opener=sequence_api_opener([first, second], calls),
+                    )
+            self.assertEqual(len(calls), 2)
             self.assertEqual(output.read_text(encoding='utf-8'), EMPTY_POOL)
             self.assertEqual(seen.read_text(encoding='utf-8'), seen_before)
             self.assertFalse(report.exists())
