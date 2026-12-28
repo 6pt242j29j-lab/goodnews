@@ -540,14 +540,19 @@ class ReviewStoriesTest(unittest.TestCase):
             self.assertTrue(all(story['eligible'] for story in audit['stories']))
             self.assertEqual(report.read_text(encoding='utf-8').count('Naar app'), 2)
 
-    def test_workflow_uses_one_ci_and_merges_after_content_check(self):
+    def test_workflow_merges_after_content_check_and_dispatches_main_runs(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/candidates.yml').read_text(encoding='utf-8')
+        ci_workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         self.assertIn('branch="candidates/$day-${GITHUB_RUN_ID}"', workflow)
         self.assertIn('scripts.finalize_curation', workflow)
         self.assertIn('scripts/curation-audit.json', workflow)
         self.assertIn('git diff --exit-code', workflow)
         self.assertIn('git diff --cached --exit-code', workflow)
+        self.assertIn('actions: write', workflow)
         self.assertIn('gh pr merge "$pr_url" --repo "$GITHUB_REPOSITORY" --merge', workflow)
+        self.assertIn('gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main', workflow)
+        self.assertIn('gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main', workflow)
+        self.assertIn('workflow_dispatch', ci_workflow)
         self.assertNotIn('gh pr checks', workflow)
         self.assertNotIn('statusCheckRollup', workflow)
         self.assertNotIn('Merge candidates after green checks', workflow)
@@ -559,6 +564,8 @@ class ReviewStoriesTest(unittest.TestCase):
         self.assertLess(workflow.index('git commit -m'), workflow.index('git diff --exit-code'))
         self.assertLess(workflow.index('git diff --exit-code'), workflow.index('git push -u origin'))
         self.assertLess(workflow.index('git push -u origin'), workflow.index('gh pr merge'))
+        self.assertLess(workflow.index('gh pr merge'), workflow.index('gh workflow run ci.yml'))
+        self.assertLess(workflow.index('gh workflow run ci.yml'), workflow.index('gh workflow run deploy.yml'))
 
     def test_markdown_report_escapes_pipes_and_newlines(self):
         audit = {
