@@ -1,11 +1,13 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T19:16:19.270560Z",
+  "generatedAt": "2026-12-28T19:59:37.654718Z",
   "model": "mistral-small-latest",
   "reviewComplete": true,
   "status": "complete",
   "preservePool": false,
-  "existingPoolIds": [],
+  "existingPoolIds": [
+    "sciencedaily-a092c02dc46fa254"
+  ],
   "ci": {
     "python": true,
     "node": true,
@@ -13,52 +15,10 @@
   },
   "stories": [
     {
-      "id": "sciencedaily-029b24c5c22c1e1d",
-      "headline": "Strange distortions in cosmic light could unmask dark matter",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222065127.htm",
-      "components": {
-        "source": true,
-        "fresh": true,
-        "unique": true,
-        "stableId": true,
-        "headline": true,
-        "summary": true,
-        "metadata": true,
-        "constructive": false,
-        "safeTopic": true,
-        "publication": true
-      },
-      "preliminaryEligible": false,
-      "eligible": false,
-      "reviewReason": "The story is constructive and solution-oriented but lacks unambiguous evidence of positive impact; it is speculative and not grounded in proven outcomes."
-    },
-    {
-      "id": "sciencedaily-d26cb113bd771762",
-      "headline": "A common eye health supplement could supercharge cancer treatments",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261221080453.htm",
-      "components": {
-        "source": true,
-        "fresh": true,
-        "unique": true,
-        "stableId": true,
-        "headline": true,
-        "summary": true,
-        "metadata": true,
-        "constructive": false,
-        "safeTopic": true,
-        "publication": true
-      },
-      "preliminaryEligible": false,
-      "eligible": false,
-      "reviewReason": "The story is constructive and solution-oriented but remains unproven in patients, making it speculative rather than constructive."
-    },
-    {
-      "id": "sciencedaily-a092c02dc46fa254",
-      "headline": "Rare 140,000-year-old bone reveals new secrets of a mysterious human relative",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220235624.htm",
+      "id": "european-commission-e224bd87b57ff0b3",
+      "headline": "European Health Insurance Card: keeping you safe while travelling abroad",
+      "source": "European Commission",
+      "sourceUrl": "https://commission.europa.eu/news-and-media/news/european-health-insurance-card-keeping-you-safe-while-travelling-abroad-2026-12-28_en",
       "components": {
         "source": true,
         "fresh": true,
@@ -73,7 +33,7 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "The story is constructive, positive, and solution-oriented, offering new insights into human evolution without high-risk subjects."
+      "reviewReason": "The story promotes a constructive, solution-oriented initiative (EHIC) that supports public health and safety during travel, with no high-risk subjects."
     }
   ]
 }
