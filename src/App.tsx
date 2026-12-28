@@ -2,36 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import Settings from './components/Settings'
+import InstallTutorial from './components/InstallTutorial'
 import { QUOTES } from './data/quotes'
 import { STORIES } from './data/stories'
 import {
-  clampDuration,
-  formatRemainingTime,
   getNextStartIndex,
   getStoryBatch,
   getStoryScrollOptions,
   isLocalStory,
-  quoteToStory,
   STORIES_PER_REFRESH,
 } from './lib/feed'
 import { getCopy } from './lib/i18n'
 import type { Copy } from './lib/i18n'
+import { INSTALL_TUTORIAL_STORAGE_KEY, parseInstallTutorialSeen } from './lib/installTutorial'
 import { addReadStoryId, parseReadStoryIds, READ_STORIES_STORAGE_KEY } from './lib/readStories'
+import { formatElapsedTime, useReadingTimer } from './lib/readingTimer'
 import { shareStory } from './lib/share'
 import { filterByLanguage, isLanguage, loadStoryPool } from './lib/storyPool'
 import type { FontScale, Language, Preferences, Quote, Story } from './types'
 
 const STORAGE_KEY = 'good-news-feed-v2'
-const DEFAULT_DURATION_MS = 12 * 60 * 60 * 1000
 
 interface StoredFeed {
-  durationMs: number
   language: Language
   fontScale: FontScale
-  timerEndsAt: number
   batchStart: number
   cycle: number
-  feedQuoteIndex: number | null
 }
 
 function getPreferredLanguage(): Language {
@@ -40,34 +36,23 @@ function getPreferredLanguage(): Language {
 
 function loadFeed(): StoredFeed {
   const fallback: StoredFeed = {
-    durationMs: DEFAULT_DURATION_MS,
     language: getPreferredLanguage(),
     fontScale: 'standard',
-    timerEndsAt: Date.now() + DEFAULT_DURATION_MS,
     batchStart: 0,
     cycle: 0,
-    feedQuoteIndex: null,
   }
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<StoredFeed> | null
     if (!parsed) return fallback
-    const durationMs = clampDuration(parsed.durationMs ?? DEFAULT_DURATION_MS)
     return {
-      durationMs,
       language: isLanguage(parsed.language) ? parsed.language : getPreferredLanguage(),
       fontScale: parsed.fontScale === 'large' ? 'large' : 'standard',
-      timerEndsAt: typeof parsed.timerEndsAt === 'number' && Number.isFinite(parsed.timerEndsAt)
-        ? parsed.timerEndsAt
-        : Date.now() + durationMs,
       batchStart: typeof parsed.batchStart === 'number' && Number.isFinite(parsed.batchStart)
         ? Math.max(0, Math.trunc(parsed.batchStart))
         : 0,
       cycle: typeof parsed.cycle === 'number' && Number.isFinite(parsed.cycle)
         ? Math.max(0, Math.trunc(parsed.cycle))
         : 0,
-      feedQuoteIndex: typeof parsed.feedQuoteIndex === 'number' && Number.isFinite(parsed.feedQuoteIndex)
-        ? Math.max(0, Math.trunc(parsed.feedQuoteIndex))
-        : null,
     }
   } catch {
     return fallback
@@ -169,57 +154,6 @@ function Chart({ chart }: { chart: NonNullable<Story['chart']> }) {
   )
 }
 
-function QuotePreview({ quote }: { quote: Quote }) {
-  return (
-    <article className="my-6 border-y border-black py-6">
-      <h2 className="text-2xl font-bold leading-snug text-black">“{quote.text}”</h2>
-      <p className="text-sm text-neutral-600 mt-2">{quote.author} · {quote.lifespan}</p>
-      <p className="text-base leading-relaxed text-black mt-3">{quote.bio}</p>
-      <a href={quote.sourceUrl} target="_blank" rel="noreferrer" className="inline-block text-sm underline text-black mt-3">
-        {quote.work}
-      </a>
-    </article>
-  )
-}
-
-function ResetChoice({ quote, copy, refreshing, onStories, onQuote, onSettings }: {
-  quote: Quote
-  copy: Copy
-  refreshing: boolean
-  onStories: () => void
-  onQuote: () => void
-  onSettings: () => void
-}) {
-  return (
-    <main
-      className="min-h-screen max-w-xl mx-auto px-6 py-10"
-      style={{ background: '#F7F2E7', fontFamily: '"Times New Roman", Times, serif' }}
-    >
-      <div className="flex justify-between items-start gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-black">{copy.resetTitle}</h1>
-          <p className="text-lg font-bold tabular-nums text-black mt-2">00:00:00</p>
-        </div>
-        <button className="min-h-11 text-lg font-bold text-black cursor-pointer" onClick={onSettings}>{copy.settings}</button>
-      </div>
-      <p className="text-base leading-relaxed text-black mt-6">{copy.resetText}</p>
-      <QuotePreview quote={quote} />
-      <div className="space-y-3">
-        <button
-          className="w-full min-h-11 rounded-lg border border-black bg-black px-4 py-3 font-bold text-[#F7F2E7] disabled:opacity-60"
-          onClick={onStories}
-          disabled={refreshing}
-        >
-          {refreshing ? copy.loading : copy.loadNewStories}
-        </button>
-        <button className="w-full min-h-11 rounded-lg border border-black bg-transparent px-4 py-3 font-bold text-black" onClick={onQuote}>
-          {copy.readQuote}
-        </button>
-      </div>
-    </main>
-  )
-}
-
 function QuoteView({ quote, copy, onBack }: { quote: Quote; copy: Copy; onBack: () => void }) {
   return (
     <main
@@ -242,16 +176,12 @@ function QuoteView({ quote, copy, onBack }: { quote: Quote; copy: Copy; onBack: 
 
 export default function App() {
   const [initial] = useState(loadFeed)
-  const [durationMs, setDurationMs] = useState(initial.durationMs)
   const [language, setLanguage] = useState<Language>(initial.language)
   const [fontScale, setFontScale] = useState<FontScale>(initial.fontScale)
-  const [timerEndsAt, setTimerEndsAt] = useState(initial.timerEndsAt)
   const [batchStart, setBatchStart] = useState(initial.batchStart)
   const [cycle, setCycle] = useState(initial.cycle)
-  const [feedQuoteIndex, setFeedQuoteIndex] = useState(initial.feedQuoteIndex)
-  const [now, setNow] = useState(() => Date.now())
+  const [feedQuoteIndex, setFeedQuoteIndex] = useState<number | null>(null)
   const [open, setOpen] = useState<Story['id'] | null>(null)
-  const [revealed, setRevealed] = useState(false)
   const [instellingen, setInstellingen] = useState(false)
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [remoteStories, setRemoteStories] = useState<Story[] | null>(null)
@@ -262,6 +192,21 @@ export default function App() {
   const [shareFeedback, setShareFeedback] = useState<{ id: Story['id']; message: string } | null>(null)
   const { land, kies } = useLand()
   const copy = getCopy(language)
+  const { elapsedMs: readingElapsedMs, recordMs: readingRecordMs } = useReadingTimer()
+  const [showInstallTutorial, setShowInstallTutorial] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(INSTALL_TUTORIAL_STORAGE_KEY) ?? 'null')
+      return !parseInstallTutorialSeen(stored)
+    } catch {
+      return true
+    }
+  })
+  const closeInstallTutorial = useCallback(() => {
+    try {
+      localStorage.setItem(INSTALL_TUTORIAL_STORAGE_KEY, JSON.stringify({ seen: true }))
+    } catch {}
+    setShowInstallTutorial(false)
+  }, [])
 
   const refreshStoryPool = useCallback(async () => {
     const result = await loadStoryPool(
@@ -305,28 +250,18 @@ export default function App() {
   }, [fontScale])
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
     try {
-      const stored: StoredFeed = { durationMs, language, fontScale, timerEndsAt, batchStart, cycle, feedQuoteIndex }
+      const stored: StoredFeed = { language, fontScale, batchStart, cycle }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
     } catch {}
-  }, [durationMs, language, fontScale, timerEndsAt, batchStart, cycle, feedQuoteIndex])
+  }, [language, fontScale, batchStart, cycle])
 
-  const remainingMs = Math.max(0, timerEndsAt - now)
-  const expired = remainingMs === 0
-  const timer = formatRemainingTime(remainingMs)
-  const pendingQuote = QUOTES[cycle % QUOTES.length]
   const feedQuote = feedQuoteIndex === null ? null : QUOTES[feedQuoteIndex % QUOTES.length]
   const activePool = remoteStories !== null && remoteStories.length > 0 ? remoteStories : STORIES
   const localizedPool = filterByLanguage(activePool, language)
   const batch = getStoryBatch(localizedPool, batchStart, STORIES_PER_REFRESH)
 
   const verhalen = [...batch].sort((a, b) => Number(isLocalStory(b, land)) - Number(isLocalStory(a, land)))
-  if (feedQuote) verhalen.unshift(quoteToStory(feedQuote))
 
   const handleShare = async (story: Story) => {
     setShareFeedback(null)
@@ -349,13 +284,10 @@ export default function App() {
   }
 
   const savePreferences = (preferences: Preferences) => {
-    const nextDuration = clampDuration(preferences.durationMs)
-    setDurationMs(nextDuration)
     setLanguage(preferences.language)
     setFontScale(preferences.fontScale)
     setBatchStart(0)
-    setTimerEndsAt(Date.now() + nextDuration)
-    setNow(Date.now())
+    setFeedQuoteIndex(null)
     setInstellingen(false)
     setQuoteOpen(false)
     setOpen(null)
@@ -368,11 +300,8 @@ export default function App() {
       const latestRemote = await refreshStoryPool()
       const latestPool = latestRemote.length > 0 ? latestRemote : STORIES
       const latestLocalized = filterByLanguage(latestPool, language)
-      setFeedQuoteIndex(cycle % QUOTES.length)
+      setFeedQuoteIndex(null)
       setBatchStart(value => getNextStartIndex(value, STORIES_PER_REFRESH, latestLocalized.length))
-      setCycle(value => value + 1)
-      setTimerEndsAt(Date.now() + durationMs)
-      setNow(Date.now())
       setQuoteOpen(false)
       setOpen(null)
     } finally {
@@ -383,8 +312,6 @@ export default function App() {
   const chooseQuote = () => {
     setFeedQuoteIndex(cycle % QUOTES.length)
     setCycle(value => value + 1)
-    setTimerEndsAt(Date.now() + durationMs)
-    setNow(Date.now())
     setQuoteOpen(true)
     setOpen(null)
   }
@@ -399,24 +326,10 @@ export default function App() {
     return (
       <Settings
         land={land}
-        durationMs={durationMs}
         language={language}
         fontScale={fontScale}
         onLandChange={kies}
         onSave={savePreferences}
-      />
-    )
-  }
-
-  if (expired) {
-    return (
-      <ResetChoice
-        quote={pendingQuote}
-        copy={copy}
-        refreshing={isRefreshing}
-        onStories={() => { void chooseStories() }}
-        onQuote={chooseQuote}
-        onSettings={() => setInstellingen(true)}
       />
     )
   }
@@ -434,6 +347,40 @@ export default function App() {
         <h1 className="text-2xl font-extrabold tracking-tight text-black">{copy.appName}</h1>
         <button className="min-h-11 text-lg font-bold text-black cursor-pointer" onClick={() => setInstellingen(true)} aria-label={copy.openSettings}>
           {copy.settings}
+        </button>
+      </div>
+
+      <section className="mb-6 border-y border-black py-4" aria-label={copy.readingTime}>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-bold text-black">{copy.readingTime}</p>
+            <p role="timer" aria-live="off" className="text-2xl font-bold tabular-nums text-black">
+              {formatElapsedTime(readingElapsedMs)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-sm font-bold text-black">{copy.readingRecord}</p>
+            <p className="text-lg font-bold tabular-nums text-black">{formatElapsedTime(readingRecordMs)}</p>
+          </div>
+        </div>
+        <p className="text-xs leading-relaxed text-neutral-600 mt-2">{copy.readingTimerHint}</p>
+      </section>
+
+      <div className="mb-8 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          className="min-h-11 min-w-11 rounded-lg border border-black bg-black px-3 py-2 text-sm font-bold text-[#F7F2E7] disabled:opacity-60 touch-manipulation"
+          onClick={() => { void chooseStories() }}
+          disabled={isRefreshing}
+        >
+          {isRefreshing ? copy.loading : copy.refresh}
+        </button>
+        <button
+          type="button"
+          className="min-h-11 min-w-11 rounded-lg border border-black bg-transparent px-3 py-2 text-sm font-bold text-black touch-manipulation"
+          onClick={chooseQuote}
+        >
+          {copy.readQuote}
         </button>
       </div>
 
@@ -517,30 +464,12 @@ export default function App() {
         })}
       </div>
 
-      <motion.div
-        initial={false}
-        className="mt-12 pt-4 pb-6 cursor-pointer select-none"
-        style={{ borderTop: '1px solid black' }}
-        onClick={() => setRevealed(value => !value)}
-      >
-        <h2 className="text-xl font-bold leading-snug text-black tabular-nums">{timer}</h2>
-        <AnimatePresence initial={false}>
-          {revealed && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
-              className="overflow-hidden"
-            >
-              <p className="text-base leading-relaxed text-black pt-2">{copy.timerExplanation}</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
       <a href="./images/stories/ATTRIBUTION.md" target="_blank" rel="noreferrer" className="text-xs underline text-neutral-600">
         {copy.photoCredits}
       </a>
+      {showInstallTutorial && (
+        <InstallTutorial language={language} onClose={closeInstallTutorial} />
+      )}
     </div>
   )
 }
