@@ -1,22 +1,22 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T19:16:19.270560Z",
+  "updatedAt": "2026-12-28T19:59:37.654718Z",
   "stories": [
     {
-      "id": "sciencedaily-a092c02dc46fa254",
-      "headline": "Rare 140,000-year-old bone reveals new secrets of a mysterious human relative",
-      "date": "2026-12-28",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220235624.htm",
+      "id": "european-commission-e224bd87b57ff0b3",
+      "headline": "European Health Insurance Card: keeping you safe while travelling abroad",
+      "date": "2026-12-27",
+      "source": "European Commission",
+      "sourceUrl": "https://commission.europa.eu/news-and-media/news/european-health-insurance-card-keeping-you-safe-while-travelling-abroad-2026-12-28_en",
       "body": [
-        "Scientists have discovered the first known Denisovan forearm bone alongside four other fossils in a cave in Southwest China. Its surprising blend of Neanderthal-like and modern human features offers fresh clues to how these mysterious ancient humans lived and adapted."
+        "The EHIC allows you to receive necessary and urgent medical care abroad, including for chronic or existing illnesses, as well as pregnancy and childbirth. EHIC is valid in any EU country, Iceland, Liechtenstein, Norway, Switzerland, and the United Kingdom."
       ],
       "countries": [
         "Global"
       ],
       "photoColor": "#DDE8D5",
       "language": "en",
-      "category": "science"
+      "category": "people"
     }
   ]
 }
