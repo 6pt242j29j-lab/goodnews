@@ -38,6 +38,7 @@ jobs:
         run: npm ci
 
       - name: Generate candidates
+        id: generate
         env:
           GH_TOKEN: ${{ github.token }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
@@ -47,16 +48,12 @@ jobs:
             echo "An open candidate pull request already exists; skipping generation."
             exit 0
           fi
-          npm run refresh-candidates -- --review --review-file "$RUNNER_TEMP/candidate-review.md"
-
-      - name: Publish AI review summary
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/candidate-review.md" ]; then
-            {
-              printf '\n## AI review\n\n'
-              cat "$RUNNER_TEMP/candidate-review.md"
-            } >> "$GITHUB_STEP_SUMMARY"
+          rm -f scripts/curation-audit.json
+          npm run refresh-candidates -- --review --review-file "$RUNNER_TEMP/candidate-review.md" --audit scripts/curation-audit.json
+          if [ -f scripts/curation-audit.json ]; then
+            echo "reviewed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reviewed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test candidate generator
@@ -68,8 +65,26 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Finalize curation audit
+        id: curation
+        if: steps.generate.outputs.reviewed == 'true'
+        run: |
+          eligible=$(python3 -m scripts.finalize_curation --audit scripts/curation-audit.json --pool public/data/stories.json --report "$RUNNER_TEMP/candidate-review.md")
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+
+      - name: Publish AI review summary
+        if: always() && steps.generate.outputs.reviewed == 'true'
+        run: |
+          if [ -f "$RUNNER_TEMP/candidate-review.md" ]; then
+            {
+              printf '\n## AI review\n\n'
+              cat "$RUNNER_TEMP/candidate-review.md"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Check for candidates
         id: changes
+        if: steps.generate.outputs.reviewed == 'true'
         run: |
           if git diff --quiet -- public/data/stories.json scripts/seen-urls.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -78,20 +93,21 @@ jobs:
           fi
 
       - name: Publish review pull request
-        if: steps.changes.outputs.changed == 'true'
+        id: publish
+        if: steps.changes.outputs.changed == 'true' && steps.generate.outputs.reviewed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           day=$(date -u +%Y-%m-%d)
-          branch="candidates/$day"
+          branch="candidates/$day-${GITHUB_RUN_ID}"
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-            echo "Candidate branch $branch already exists; skipping."
-            exit 0
+            echo "Candidate branch $branch already exists; refusing to reuse it."
+            exit 1
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add -- public/data/stories.json scripts/seen-urls.json
+          git add -- public/data/stories.json scripts/seen-urls.json scripts/curation-audit.json
           git commit -m "Add story candidates $day"
           git push -u origin "$branch"
           cat > "$RUNNER_TEMP/candidate-pr-title.txt" <<'__PR_TITLE__'
@@ -100,22 +116,45 @@ jobs:
           cat > "$RUNNER_TEMP/candidate-pr-body.md" <<'__PR_BODY__'
           ## Summary
           - Daily ScienceDaily candidates from the last 24 hours, with at most 10 model evaluations.
-          - Only candidates marked as retained are written to the approved story pool.
+          - Only stories passing all 10 curation components and CI are eligible for automatic publication.
 
           ## AI review
           __PR_BODY__
           cat "$RUNNER_TEMP/candidate-review.md" >> "$RUNNER_TEMP/candidate-pr-body.md"
           cat >> "$RUNNER_TEMP/candidate-pr-body.md" <<'__PR_BODY__'
 
-          ## Review required
-          - The AI review table lists every evaluated candidate, including rejected stories.
-          - Model selection is advisory; check every decision, reason, tone, summary and source link before merging.
-          - Only IDs, titles, short summaries and source URLs were sent to the model; no full articles were sent.
+          ## Automatic publication
+          - `scripts/curation-audit.json` records every component result for every candidate.
+          - Constructive tone and safe-topic decisions are AI judgments and can be wrong.
+          - The merge runs only after the PR checks are green. A failure leaves the PR open and does not publish the pool.
           - Merging replaces the current approved pool and starts the normal Pages deployment.
 
           ## Verification
           - Python tests, Node tests and the production build passed before this PR was opened.
+          - The PR checks must also pass before the automatic merge.
 
           Source terms: https://www.sciencedaily.com/newsfeeds.htm
           __PR_BODY__
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$(cat "$RUNNER_TEMP/candidate-pr-title.txt")" --body-file "$RUNNER_TEMP/candidate-pr-body.md"
+          pr_url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$(cat "$RUNNER_TEMP/candidate-pr-title.txt")" --body-file "$RUNNER_TEMP/candidate-pr-body.md")
+          echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
+
+      - name: Merge candidates after green checks
+        if: steps.publish.outputs.pr_url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.publish.outputs.pr_url }}
+        run: |
+          checks=0
+          for attempt in {1..12}; do
+            checks=$(gh pr view "$PR_URL" --repo "$GITHUB_REPOSITORY" --json statusCheckRollup --jq '.statusCheckRollup | length')
+            if [ "$checks" -gt 0 ]; then
+              break
+            fi
+            sleep 5
+          done
+          if [ "$checks" -eq 0 ]; then
+            echo "No CI checks appeared for $PR_URL"
+            exit 1
+          fi
+          gh pr checks "$PR_URL" --repo "$GITHUB_REPOSITORY" --watch --interval 10
+          gh pr merge "$PR_URL" --repo "$GITHUB_REPOSITORY" --merge
