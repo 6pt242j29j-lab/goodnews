@@ -7,5 +7,41 @@
     "allowedHosts": ["www.sciencedaily.com", "sciencedaily.com"],
     "termsUrl": "https://www.sciencedaily.com/newsfeeds.htm",
     "summaryMaxChars": 500
+  },
+  {
+    "name": "ScienceDaily Nature",
+    "url": "https://www.sciencedaily.com/rss/plants_animals/nature.xml",
+    "language": "en",
+    "category": "nature",
+    "allowedHosts": ["www.sciencedaily.com", "sciencedaily.com"],
+    "termsUrl": "https://www.sciencedaily.com/newsfeeds.htm",
+    "summaryMaxChars": 500
+  },
+  {
+    "name": "ScienceDaily Society",
+    "url": "https://www.sciencedaily.com/rss/top/society.xml",
+    "language": "en",
+    "category": "people",
+    "allowedHosts": ["www.sciencedaily.com", "sciencedaily.com"],
+    "termsUrl": "https://www.sciencedaily.com/newsfeeds.htm",
+    "summaryMaxChars": 500
+  },
+  {
+    "name": "European Environment Agency",
+    "url": "https://www.eea.europa.eu/en/newsroom/rss-feeds/featured-articles-rss/rss.xml",
+    "language": "en",
+    "category": "nature",
+    "allowedHosts": ["www.eea.europa.eu"],
+    "termsUrl": "https://www.eea.europa.eu/en/legal-notice",
+    "summaryMaxChars": 500
+  },
+  {
+    "name": "European Commission",
+    "url": "https://commission.europa.eu/news/feed_en",
+    "language": "en",
+    "category": "people",
+    "allowedHosts": ["commission.europa.eu"],
+    "termsUrl": "https://commission.europa.eu/legal-notice_en",
+    "summaryMaxChars": 500
   }
 ]

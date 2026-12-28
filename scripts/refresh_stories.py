@@ -22,6 +22,7 @@ EMOJI_PATTERN = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2190-\u21FF\u2B
 TRACKING_PARAMETERS = {'fbclid', 'gclid', 'mc_cid', 'mc_eid'}
 MISTRAL_ENDPOINT = 'https://api.mistral.ai/v1/chat/completions'
 DEFAULT_MISTRAL_MODEL = 'mistral-small-latest'
+CATEGORIES = {'science', 'nature', 'people'}
 MAX_REVIEW_RESPONSE_BYTES = 100_000
 MAX_REVIEW_REASON_CHARS = 280
 REVIEW_SCHEMA = {
@@ -46,8 +47,9 @@ REVIEW_SCHEMA = {
     'additionalProperties': False,
 }
 REVIEW_INSTRUCTIONS = (
-    'Review science news for a good-news reader. Set keep to true only for constructive, '
-    'positive or solution-oriented stories supported by the supplied title and summary. '
+    'Review science, nature and people news for a good-news reader. Set keep to true only for constructive, '
+    'positive or solution-oriented stories about research, the natural world, communities or human progress, '
+    'supported by the supplied title and summary. '
     'Set safe_topic to true only when the story contains no war, disaster, crime, disease '
     'outbreak or other high-risk subject and the supplied text is unambiguous. Both values '
     'must be true for publication. Do not invent facts. Return one review for every supplied '
@@ -154,11 +156,13 @@ def load_sources(path: Path) -> list[Source]:
         )
         if not source.url.startswith('https://') or not source.terms_url.startswith('https://'):
             raise ValueError('Source and terms URLs must use HTTPS')
-        if source.language not in {'nl', 'en'} or source.category != 'science':
+        if source.language not in {'nl', 'en'} or source.category not in CATEGORIES:
             raise ValueError('Unsupported source language or category')
         if not source.allowed_hosts or source.summary_max_chars < 1 or source.summary_max_chars > 500:
             raise ValueError('Invalid source host or summary limit')
         sources.append(source)
+    if len({source.name for source in sources}) != len(sources):
+        raise ValueError('Source names must be unique')
     return sources
 
 
@@ -405,12 +409,12 @@ def deterministic_components(
     source_url = story.get('sourceUrl')
     parts = urlsplit(source_url if isinstance(source_url, str) else '')
     host = (parts.hostname or '').lower()
-    allowed_hosts = {allowed for source in sources for allowed in source.allowed_hosts}
-    source_names = {source.name for source in sources}
-    source_ok = (
+    source_ok = any(
         parts.scheme == 'https'
-        and host in allowed_hosts
-        and story.get('source') in source_names
+        and host in source.allowed_hosts
+        and story.get('source') == source.name
+        and story.get('category') == source.category
+        for source in sources
     )
 
     fresh = False
@@ -461,7 +465,7 @@ def deterministic_components(
         and isinstance(photo_color, str)
         and re.fullmatch(r'#[0-9A-Fa-f]{6}', photo_color) is not None
         and story.get('language') in {'nl', 'en'}
-        and story.get('category') == 'science'
+        and story.get('category') in CATEGORIES
     )
 
     return {

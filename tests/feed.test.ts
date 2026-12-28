@@ -18,6 +18,7 @@ import {
   parseStoryPool,
   STORY_POOL_STORAGE_KEY,
 } from '../src/lib/storyPool.ts'
+import { getCopy } from '../src/lib/i18n.ts'
 import {
   addReadStoryId,
   MAX_READ_STORIES,
@@ -130,19 +131,33 @@ test('quotes become sourced article cards with philosopher context', () => {
 test('story pools validate data and filter languages without translating', () => {
   const dutch = makeStory({ id: 'nl', language: 'nl' })
   const english = makeStory({ id: 'en', language: 'en', category: 'science' })
+  const nature = makeStory({ id: 'nature', category: 'nature' })
+  const people = makeStory({ id: 'people', category: 'people' })
   const legacy = makeStory({ id: 'legacy' })
-  const pool = { version: 1, updatedAt: null, stories: [dutch, english, legacy] }
-  assert.deepEqual(parseStoryPool(pool), [dutch, english, legacy])
+  const pool = { version: 1, updatedAt: null, stories: [dutch, english, nature, people, legacy] }
+  assert.deepEqual(parseStoryPool(pool), [dutch, english, nature, people, legacy])
   assert.equal(getStoryLanguage(legacy), 'en')
   assert.deepEqual(filterByLanguage(pool.stories, 'nl').map(story => story.id), ['nl'])
-  assert.deepEqual(filterByLanguage(pool.stories, 'en').map(story => story.id), ['en', 'legacy'])
+  assert.deepEqual(filterByLanguage(pool.stories, 'en').map(story => story.id), ['en', 'nature', 'people', 'legacy'])
   assert.throws(() => parseStoryPool({ version: 2, stories: [] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory({ sourceUrl: 'http://unsafe.example' })] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), language: 'de' }] }))
+  assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), category: 'other' }] }))
   const actualPool = JSON.parse(readFileSync(new URL('../public/data/stories.json', import.meta.url), 'utf8'))
   const actualStories = parseStoryPool(actualPool)
   assert.ok(actualStories.length <= 10)
   assert.equal(new Set(actualStories.map(story => story.sourceUrl)).size, actualStories.length)
+})
+
+test('science, nature and people categories have localized labels', () => {
+  assert.equal(getCopy('en').science, 'Science')
+  assert.equal(getCopy('en').nature, 'Nature')
+  assert.equal(getCopy('en').people, 'People & society')
+  assert.equal(getCopy('nl').science, 'Wetenschap')
+  assert.equal(getCopy('nl').nature, 'Natuur')
+  assert.equal(getCopy('nl').people, 'Mens & samenleving')
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.ok(app.includes('copy[story.category]'))
 })
 
 test('candidate workflow accepts empty and nonempty pools up to ten stories', () => {
@@ -281,7 +296,7 @@ test('settings removes the refresh timer and keeps accessible preferences', () =
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v13'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v14'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))

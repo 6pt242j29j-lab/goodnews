@@ -75,7 +75,7 @@ function isStory(value: unknown): value is Story {
     && isImageCredit(value.imageCredit)
     && isChart(value.chart)
     && (value.language === undefined || isLanguage(value.language))
-    && (value.category === undefined || value.category === 'science')
+    && (value.category === undefined || value.category === 'science' || value.category === 'nature' || value.category === 'people')
 }
 
 export function parseStoryPool(value: unknown): Story[] {
