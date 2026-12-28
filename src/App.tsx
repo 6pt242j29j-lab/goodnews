@@ -423,7 +423,7 @@ export default function App() {
               <div className="flex gap-3">
                 {isRead && <p className="text-sm text-neutral-600 mt-1 italic">{copy.read}</p>}
                 {isLocalStory(story, land) && <p className="text-sm text-black mt-1 italic">{copy.local}</p>}
-                {story.category === 'science' && <p className="text-sm text-black mt-1 italic">{copy.science}</p>}
+                {story.category && <p className="text-sm text-black mt-1 italic">{copy[story.category]}</p>}
               </div>
               <AnimatePresence initial={false}>
                 {isOpen && (

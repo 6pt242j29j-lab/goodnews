@@ -105,6 +105,43 @@ class RefreshStoriesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_sources(path)
 
+    def test_repository_sources_cover_all_categories_with_unique_names(self):
+        path = Path(__file__).resolve().parents[1] / 'scripts/sources.json'
+        sources = load_sources(path)
+        self.assertGreaterEqual(len(sources), 5)
+        self.assertEqual({source.category for source in sources}, {'science', 'nature', 'people'})
+        self.assertEqual(len({source.name for source in sources}), len(sources))
+        self.assertTrue(all(source.terms_url.startswith('https://') for source in sources))
+
+    def test_load_sources_rejects_an_unsupported_category(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sources.json'
+            path.write_text(json.dumps([{
+                'name': SOURCE.name,
+                'url': SOURCE.url,
+                'language': SOURCE.language,
+                'category': 'other',
+                'allowedHosts': list(SOURCE.allowed_hosts),
+                'termsUrl': SOURCE.terms_url,
+            }]), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                load_sources(path)
+
+    def test_load_sources_rejects_duplicate_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sources.json'
+            source = {
+                'name': SOURCE.name,
+                'url': SOURCE.url,
+                'language': SOURCE.language,
+                'category': SOURCE.category,
+                'allowedHosts': list(SOURCE.allowed_hosts),
+                'termsUrl': SOURCE.terms_url,
+            }
+            path.write_text(json.dumps([source, source]), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                load_sources(path)
+
     def test_failed_fetch_leaves_existing_pool_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

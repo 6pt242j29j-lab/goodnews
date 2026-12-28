@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from copy import deepcopy
+from dataclasses import replace
 from email.utils import format_datetime
 import io
 import json
@@ -172,6 +173,7 @@ class ReviewStoriesTest(unittest.TestCase):
             self.assertEqual(payload['temperature'], 0)
             self.assertEqual(payload['max_tokens'], 4_000)
             self.assertIn('never omit a candidate', payload['messages'][0]['content'])
+            self.assertIn('science, nature and people news', payload['messages'][0]['content'])
             self.assertEqual(payload['response_format']['type'], 'json_schema')
             self.assertTrue(payload['response_format']['json_schema']['strict'])
             required = payload['response_format']['json_schema']['schema']['properties']['reviews']['items']['required']
@@ -386,17 +388,31 @@ class ReviewStoriesTest(unittest.TestCase):
                 self.assertTrue(audit['reviewComplete'])
                 self.assertEqual(len(audit['stories'][0]['components']), 10)
 
+    def test_deterministic_components_accept_each_matching_source_category(self):
+        now = datetime.now(UTC)
+        for category in ('science', 'nature', 'people'):
+            with self.subTest(category=category):
+                source = replace(SOURCE, category=category)
+                story = parse_feed(review_xml(), source, now)[0][1]
+                entries = build_curation_entries([reviewed(story)], set(), now, [source])
+                self.assertTrue(entries[0]['components']['source'])
+                self.assertTrue(entries[0]['components']['metadata'])
+                self.assertTrue(entries[0]['preliminary_eligible'])
+
     def test_deterministic_components_reject_invalid_story_data(self):
         now = datetime.now(UTC)
         original = parse_feed(review_xml(), SOURCE, now)[0][1]
         cases = [
             ('source', {'sourceUrl': 'https://example.com/story'}, set()),
+            ('source', {'source': 'ScienceDaily Nature'}, set()),
+            ('source', {'category': 'nature'}, set()),
             ('fresh', {'_publishedAt': (now - timedelta(hours=25)).isoformat()}, set()),
             ('unique', {}, {original['sourceUrl']}),
             ('stableId', {'id': 'wrong-id'}, set()),
             ('headline', {'headline': ''}, set()),
             ('summary', {'body': []}, set()),
             ('metadata', {'photoColor': 'red'}, set()),
+            ('metadata', {'category': 'other'}, set()),
         ]
         for component, changes, existing_urls in cases:
             with self.subTest(component=component):
@@ -543,6 +559,7 @@ class ReviewStoriesTest(unittest.TestCase):
     def test_workflow_merges_after_content_check_and_dispatches_main_runs(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/candidates.yml').read_text(encoding='utf-8')
         ci_workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        sources = json.loads((Path(__file__).resolve().parents[1] / 'scripts/sources.json').read_text(encoding='utf-8'))
         self.assertIn('branch="candidates/$day-${GITHUB_RUN_ID}"', workflow)
         self.assertIn('scripts.finalize_curation', workflow)
         self.assertIn('scripts/curation-audit.json', workflow)
@@ -553,6 +570,8 @@ class ReviewStoriesTest(unittest.TestCase):
         self.assertIn('gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main', workflow)
         self.assertIn('gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main', workflow)
         self.assertIn('workflow_dispatch', ci_workflow)
+        for source in sources:
+            self.assertIn(source['termsUrl'], workflow)
         self.assertNotIn('gh pr checks', workflow)
         self.assertNotIn('statusCheckRollup', workflow)
         self.assertNotIn('Merge candidates after green checks', workflow)

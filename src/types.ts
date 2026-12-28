@@ -22,7 +22,7 @@ export interface Story {
   imageAlt?: string
   imageCredit?: ImageCredit
   language?: Language
-  category?: 'science'
+  category?: 'science' | 'nature' | 'people'
 }
 
 export interface Quote {

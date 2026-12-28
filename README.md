@@ -23,7 +23,7 @@ The curated library does not fetch live news. New automatic stories are reviewed
 
 ## Daily candidate review
 
-`scripts/refresh_stories.py` reads the allowlist in `scripts/sources.json`. The first approved source is ScienceDaily, whose [RSS terms](https://www.sciencedaily.com/newsfeeds.htm) allow feed integration with attribution when full articles are not reposted.
+`scripts/refresh_stories.py` reads the allowlist in `scripts/sources.json`. Approved feeds cover science, nature and people: ScienceDaily (including its Nature and Society feeds), the European Environment Agency and the European Commission. The [ScienceDaily RSS terms](https://www.sciencedaily.com/newsfeeds.htm), [EEA legal notice](https://www.eea.europa.eu/en/legal-notice) and [Commission legal notice](https://commission.europa.eu/legal-notice_en) require attribution. The EEA and Commission notices exclude third-party content unless separately authorized. Only headlines, short summaries and source links are stored; full articles and photographs are not reposted.
 
 The script:
 
@@ -31,7 +31,7 @@ The script:
 - keeps at most 10 candidates and at most 500 characters per feed summary;
 - removes tracking parameters, duplicate URLs, old items and emoji;
 - remembers all URLs from the previous run in `scripts/seen-urls.json`, so repeating the same feed is idempotent even when the candidate limit was reached;
-- stores only the title, short summary, source, date, language, category and source link;
+- stores only the title, short summary, source, date, language, category (`science`, `nature` or `people`) and source link;
 - never downloads full articles or photographs;
 - leaves the existing pool unchanged when fetching fails or no new candidates are available.
 
@@ -43,7 +43,7 @@ Before enabling the workflow, add `MISTRAL_API_KEY` as a GitHub Actions secret a
 
 Every candidate must pass all 10 components:
 
-1. HTTPS source on an approved host;
+1. HTTPS source on an approved host, with matching source name and category;
 2. published within 24 hours and not more than five minutes in the future;
 3. canonical URL not present in the current pool or seen data;
 4. stable, unique ID with at most 10 candidates;
