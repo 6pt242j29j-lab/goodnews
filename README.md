@@ -11,6 +11,7 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 - One text-size setting with standard and large options.
 - A manual refresh button that loads the next five available stories without resetting the reading session.
 - A reading stopwatch that starts at zero per app session, pauses when the tab is hidden and stores the longest session locally.
+- A first-open install tutorial with three simple steps for Apple Safari and Android Chrome, dismissed locally with Got it.
 - Sticky iPhone-friendly confirmation with safe-area handling and 44 px touch targets.
 - A separate quote button that opens a sourced nature quote with philosopher context.
 - A curated fallback library of 20 stories with visible source links and local Pexels photographs.

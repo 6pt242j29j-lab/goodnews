@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import Settings from './components/Settings'
+import InstallTutorial from './components/InstallTutorial'
 import { QUOTES } from './data/quotes'
 import { STORIES } from './data/stories'
 import {
@@ -13,6 +14,7 @@ import {
 } from './lib/feed'
 import { getCopy } from './lib/i18n'
 import type { Copy } from './lib/i18n'
+import { INSTALL_TUTORIAL_STORAGE_KEY, parseInstallTutorialSeen } from './lib/installTutorial'
 import { addReadStoryId, parseReadStoryIds, READ_STORIES_STORAGE_KEY } from './lib/readStories'
 import { formatElapsedTime, useReadingTimer } from './lib/readingTimer'
 import { shareStory } from './lib/share'
@@ -191,6 +193,20 @@ export default function App() {
   const { land, kies } = useLand()
   const copy = getCopy(language)
   const { elapsedMs: readingElapsedMs, recordMs: readingRecordMs } = useReadingTimer()
+  const [showInstallTutorial, setShowInstallTutorial] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(INSTALL_TUTORIAL_STORAGE_KEY) ?? 'null')
+      return !parseInstallTutorialSeen(stored)
+    } catch {
+      return true
+    }
+  })
+  const closeInstallTutorial = useCallback(() => {
+    try {
+      localStorage.setItem(INSTALL_TUTORIAL_STORAGE_KEY, JSON.stringify({ seen: true }))
+    } catch {}
+    setShowInstallTutorial(false)
+  }, [])
 
   const refreshStoryPool = useCallback(async () => {
     const result = await loadStoryPool(
@@ -451,6 +467,9 @@ export default function App() {
       <a href="./images/stories/ATTRIBUTION.md" target="_blank" rel="noreferrer" className="text-xs underline text-neutral-600">
         {copy.photoCredits}
       </a>
+      {showInstallTutorial && (
+        <InstallTutorial language={language} onClose={closeInstallTutorial} />
+      )}
     </div>
   )
 }

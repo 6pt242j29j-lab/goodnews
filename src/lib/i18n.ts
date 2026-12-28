@@ -41,6 +41,10 @@ export const COPY = {
     readingTime: 'Reading time',
     readingRecord: 'Record',
     readingTimerHint: 'Starts at zero when you open the app and pauses when the tab is hidden.',
+    installTutorialTitle: 'Put the app on your home screen',
+    installTutorialIntro: 'Choose your phone. Then follow the steps.',
+    installTutorialDone: 'Got it',
+    installTutorialNote: 'Then you can find the app with your other apps.',
   },
   nl: {
     appName: 'Goed nieuws',
@@ -82,6 +86,10 @@ export const COPY = {
     readingTime: 'Leestijd',
     readingRecord: 'Record',
     readingTimerHint: 'Start bij 0 wanneer je de app opent en pauzeert als de tab verborgen is.',
+    installTutorialTitle: 'Zo zet je de app op je beginscherm',
+    installTutorialIntro: 'Kies je telefoon. Dan zie je wat je moet tikken.',
+    installTutorialDone: 'Begrepen',
+    installTutorialNote: 'Daarna vind je de app tussen je andere apps.',
   },
 } satisfies Record<Language, Record<string, string>>
 
