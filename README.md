@@ -35,7 +35,7 @@ The script:
 - never downloads full articles or photographs;
 - leaves the existing pool unchanged when fetching fails or no new candidates are available.
 
-The daily GitHub Actions workflow runs at 06:17 UTC. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Candidate branches have unique run IDs. One CI run tests the exact candidate contents; clean-tree checks confirm that nothing changed afterward. The workflow then creates the candidate PR and merges it directly using that successful pre-PR CI, without waiting for a second PR workflow. Merging replaces the current approved pool and starts the normal Pages deployment.
+The daily GitHub Actions workflow runs at 06:17 UTC. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Candidate branches have unique run IDs. One CI run tests the exact candidate contents; clean-tree checks confirm that nothing changed afterward. The workflow then creates the candidate PR and merges it directly using that successful pre-PR CI, without waiting for a second PR workflow. Because a merge performed with `GITHUB_TOKEN` does not emit a normal push event, the workflow explicitly dispatches main CI and the Pages deployment after merging. Merging replaces the current approved pool.
 
 ### Automatic curation and audit
 
@@ -96,7 +96,7 @@ npm run build
 npm run preview
 ```
 
-Deploy the contents of `dist/` to an HTTPS host. The relative base URL supports both a domain root and a GitHub Pages project path. GitHub Actions runs the Python and Node tests plus the build on every push and pull request, and deploys `main` to GitHub Pages.
+Deploy the contents of `dist/` to an HTTPS host. The relative base URL supports both a domain root and a GitHub Pages project path. GitHub Actions runs the Python and Node tests plus the build on every push, pull request and manual dispatch, and deploys `main` to GitHub Pages on every push and manual dispatch.
 
 ## Add to the Home Screen
 

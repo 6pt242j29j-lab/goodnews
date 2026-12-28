@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -129,7 +130,7 @@ jobs:
           - Constructive tone and safe-topic decisions are AI judgments and can be wrong.
           - The commit is checked for content drift before pushing. The merge uses the successful pre-PR CI run; no second PR CI run is required.
           - A failure leaves the candidate unpublished.
-          - Merging replaces the current approved pool and starts the normal Pages deployment.
+          - Merging replaces the current approved pool and explicitly starts main CI and the Pages deployment.
 
           ## Verification
           - Python tests, Node tests and the production build passed on the exact committed contents.
@@ -139,3 +140,5 @@ jobs:
           __PR_BODY__
           pr_url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$(cat "$RUNNER_TEMP/candidate-pr-title.txt")" --body-file "$RUNNER_TEMP/candidate-pr-body.md")
           gh pr merge "$pr_url" --repo "$GITHUB_REPOSITORY" --merge
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
