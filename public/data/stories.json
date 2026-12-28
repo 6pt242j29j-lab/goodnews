@@ -1,5 +1,38 @@
 {
   "version": 1,
-  "updatedAt": null,
-  "stories": []
+  "updatedAt": "2026-12-28T18:50:59.376159Z",
+  "stories": [
+    {
+      "id": "sciencedaily-d26cb113bd771762",
+      "headline": "A common eye health supplement could supercharge cancer treatments",
+      "date": "2026-12-28",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261221080453.htm",
+      "body": [
+        "A natural nutrient commonly taken to protect eyesight may also supercharge the immune system’s ability to fight cancer. Early experiments suggest zeaxanthin could make cancer immunotherapy more effective, though its benefits in patients remain unproven."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-a092c02dc46fa254",
+      "headline": "Rare 140,000-year-old bone reveals new secrets of a mysterious human relative",
+      "date": "2026-12-28",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220235624.htm",
+      "body": [
+        "Scientists have discovered the first known Denisovan forearm bone alongside four other fossils in a cave in Southwest China. Its surprising blend of Neanderthal-like and modern human features offers fresh clues to how these mysterious ancient humans lived and adapted."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    }
+  ]
 }
