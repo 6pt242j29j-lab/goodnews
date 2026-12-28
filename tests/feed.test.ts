@@ -4,11 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { QUOTES } from '../src/data/quotes.ts'
 import { STORIES } from '../src/data/stories.ts'
 import {
-  clampDuration,
-  formatDurationLabel,
-  formatRemainingTime,
   getNextStartIndex,
-  getSlidingValue,
   getStoryBatch,
   getStoryScrollOptions,
   isLocalStory,
@@ -80,24 +76,6 @@ test('story batches wrap through the library', () => {
   assert.equal(getNextStartIndex(18, STORIES_PER_REFRESH, 20), 3)
   assert.equal(getNextStartIndex(0, STORIES_PER_REFRESH, 0), 0)
   assert.deepEqual(getStoryBatch([], 0, STORIES_PER_REFRESH), [])
-})
-
-test('dragging words changes values in the correct direction and respects bounds', () => {
-  assert.equal(getSlidingValue(5, -48, 1, 12), 6)
-  assert.equal(getSlidingValue(5, 48, 1, 12), 4)
-  assert.equal(getSlidingValue(5, -47, 1, 12), 5)
-  assert.equal(getSlidingValue(1, 48, 1, 12), 1)
-  assert.equal(getSlidingValue(12, -48, 1, 12), 12)
-})
-
-test('timer and duration formatting', () => {
-  assert.equal(clampDuration(0), 60_000)
-  assert.equal(clampDuration(999_999_999_999), 604_800_000)
-  assert.equal(formatRemainingTime(0), '00:00:00')
-  assert.equal(formatRemainingTime(3_661_000), '01:01:01')
-  assert.equal(formatDurationLabel(60_000), '1 min')
-  assert.equal(formatDurationLabel(3_600_000), '1 hour')
-  assert.equal(formatDurationLabel(5_400_000), '1.5 hours')
 })
 
 test('the library contains 20 unique stories with valid local JPEGs and credits', () => {
@@ -269,28 +247,27 @@ test('share, read and text size controls are wired into the app', () => {
   assert.ok(settings.includes('fontScale: selectedFontScale'))
 })
 
-test('settings keeps the timer wheel and removes story count choices', () => {
+test('settings removes the refresh timer and keeps accessible preferences', () => {
   const settings = readFileSync(new URL('../src/components/Settings.tsx', import.meta.url), 'utf8')
   const i18n = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8')
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.ok(settings.includes('id="timer-words"'))
-  assert.ok(settings.includes('role="slider"'))
-  assert.ok(settings.includes('onPointerDown'))
-  assert.ok(settings.includes('onPointerMove'))
-  assert.ok(settings.includes('onKeyDown'))
-  assert.ok(settings.includes('aria-orientation="vertical"'))
-  assert.ok(settings.includes('max={12}'))
-  assert.ok(settings.includes('copy.hoursRange'))
-  assert.ok(settings.includes('copy.swipeInstruction'))
-  assert.ok(settings.includes('copy.fixedStoriesHint'))
-  assert.ok(settings.includes('aria-pressed'))
-  assert.ok(settings.includes('transform 450ms ease-out'))
   assert.ok(settings.includes('env(safe-area-inset-top)'))
-  assert.ok(i18n.includes('1–12 hours'))
-  assert.ok(i18n.includes('Swipe the words up or down.'))
-  assert.ok(i18n.includes('Five stories are shown each time.'))
+  assert.ok(settings.includes('min-h-11'))
+  assert.ok(settings.includes('aria-pressed'))
+  assert.ok(settings.includes('copy.fixedStoriesHint'))
+  assert.ok(settings.includes('selectedFontScale'))
+  assert.ok(!settings.includes('timer-words'))
+  assert.ok(!settings.includes('durationMs'))
+  assert.ok(!settings.includes('role="slider"'))
+  assert.ok(!settings.includes('onPointerDown'))
+  assert.ok(i18n.includes('Use Refresh for the next five stories.'))
+  assert.ok(i18n.includes('Starts at zero when you open the app'))
   assert.ok(app.includes('STORIES_PER_REFRESH'))
   assert.ok(app.includes('loadStoryPool'))
+  assert.ok(app.includes('copy.refresh'))
+  assert.ok(app.includes('useReadingTimer()'))
+  assert.ok(!app.includes('timerEndsAt'))
+  assert.ok(!app.includes('ResetChoice'))
   assert.ok(!settings.includes('story-count-words'))
   assert.ok(!settings.includes('storyCount'))
   assert.ok(!settings.includes('MIN_STORY_COUNT'))
@@ -304,7 +281,7 @@ test('settings keeps the timer wheel and removes story count choices', () => {
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v12'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v13'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))

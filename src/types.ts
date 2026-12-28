@@ -37,7 +37,6 @@ export interface Quote {
 }
 
 export interface Preferences {
-  durationMs: number
   language: Language
   fontScale: FontScale
 }
