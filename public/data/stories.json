@@ -1,5 +1,54 @@
 {
   "version": 1,
-  "updatedAt": null,
-  "stories": []
+  "updatedAt": "2026-12-28T07:39:09.263417Z",
+  "stories": [
+    {
+      "id": "sciencedaily-d895ba4a1ef1ce09",
+      "headline": "Archaeologists uncover a 3,800-year-old burial mystery on Spain’s coast",
+      "date": "2026-12-27",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010446.htm",
+      "body": [
+        "Ancient tombs discovered in southern Spain reveal that massive communal burial monuments remained in use far longer than previously understood. Researchers suspect these structures may have even been built during the Bronze Age, potentially rewriting part of Iberia’s prehistoric history."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-f899bc7eeed96da3",
+      "headline": "The Moon may be hiding 100 million years of exploding stars",
+      "date": "2026-12-27",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261213035446.htm",
+      "body": [
+        "The Moon’s battered surface may hold a remarkable record of exploding stars stretching back 100 million years or more. Researchers at the University of Hawai‘i have developed a mathematical model that decodes how billions of meteorite impacts have mixed and buried radioactive stardust deposited by distant supernovas. Successfully tested against lunar samples collected during NASA’s Apollo missions, the model accurately predicts how remnants of ancient stellar explosions are distributed beneath…"
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-3464be18b86a17ec",
+      "headline": "Human skin inspires an ingenious new coating that fights fire and repels water",
+      "date": "2026-12-27",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220235618.htm",
+      "body": [
+        "Inspired by human skin, researchers have engineered a waterproof, flame-retardant coating that dramatically reduces heat release and slows the growth of fires. The durable spray-on material could transform fire protection for everything from fabrics and cardboard to flexible devices."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    }
+  ]
 }

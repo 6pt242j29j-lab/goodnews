@@ -1,4 +1,10 @@
 {
   "version": 1,
-  "urls": []
+  "urls": [
+    "https://www.sciencedaily.com/releases/2026/12/261213035446.htm",
+    "https://www.sciencedaily.com/releases/2026/12/261215010446.htm",
+    "https://www.sciencedaily.com/releases/2026/12/261215075915.htm",
+    "https://www.sciencedaily.com/releases/2026/12/261220235618.htm",
+    "https://www.sciencedaily.com/releases/2026/12/261221080327.htm"
+  ]
 }
