@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from copy import deepcopy
 from email.utils import format_datetime
 import io
 import json
@@ -8,15 +9,19 @@ import unittest
 from unittest.mock import patch
 
 from scripts.refresh_stories import (
+    COMPONENT_NAMES,
     ReviewError,
     Source,
+    build_curation_audit,
+    build_curation_entries,
     parse_feed,
-    render_review_markdown,
+    render_curation_markdown,
     request_review,
     review_candidates,
     run,
     validate_reviews,
 )
+from scripts.finalize_curation import finalize_curation
 
 UTC = timezone.utc
 SOURCE = Source(
@@ -101,6 +106,15 @@ def candidate(story_id: str = 'story-id') -> dict:
     }
 
 
+def reviewed(story: dict, keep: bool = True, safe_topic: bool = True) -> dict:
+    return {
+        'candidate': story,
+        'keep': keep,
+        'safe_topic': safe_topic,
+        'reason': 'Review reason',
+    }
+
+
 class ReviewStoriesTest(unittest.TestCase):
     def test_review_filters_pool_and_writes_complete_markdown_report(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -113,8 +127,8 @@ class ReviewStoriesTest(unittest.TestCase):
             xml = review_xml()
             stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
             reviews = [
-                {'id': stories[0]['id'], 'keep': True, 'reason': 'Habitat restoration is constructive'},
-                {'id': stories[1]['id'], 'keep': False, 'reason': 'Warning is not good news'},
+                {'id': stories[0]['id'], 'keep': True, 'safe_topic': True, 'reason': 'Habitat restoration is constructive'},
+                {'id': stories[1]['id'], 'keep': False, 'safe_topic': True, 'reason': 'Warning is not good news'},
             ]
             calls = []
             with patch('scripts.refresh_stories.fetch_text', return_value=xml):
@@ -135,6 +149,11 @@ class ReviewStoriesTest(unittest.TestCase):
             self.assertEqual([story['headline'] for story in pool['stories']], ['Positive recovery'])
             self.assertNotIn('review', pool['stories'][0])
             self.assertNotIn('reviewReason', pool['stories'][0])
+            self.assertNotIn('_publishedAt', pool['stories'][0])
+            audit = json.loads((root / 'curation-audit.json').read_text(encoding='utf-8'))
+            self.assertEqual(audit['status'], 'pending')
+            self.assertEqual(len(audit['stories']), 2)
+            self.assertEqual(len(audit['stories'][0]['components']), 10)
             self.assertEqual(len(json.loads(seen.read_text(encoding='utf-8'))['urls']), 2)
             markdown = report.read_text(encoding='utf-8')
             self.assertIn('Positive recovery', markdown)
@@ -155,6 +174,8 @@ class ReviewStoriesTest(unittest.TestCase):
             self.assertIn('never omit a candidate', payload['messages'][0]['content'])
             self.assertEqual(payload['response_format']['type'], 'json_schema')
             self.assertTrue(payload['response_format']['json_schema']['strict'])
+            required = payload['response_format']['json_schema']['schema']['properties']['reviews']['items']['required']
+            self.assertIn('safe_topic', required)
             supplied = json.loads(payload['messages'][1]['content'])['candidates']
             self.assertEqual(set(supplied[0]), {'id', 'headline', 'body', 'sourceUrl'})
 
@@ -169,7 +190,7 @@ class ReviewStoriesTest(unittest.TestCase):
             xml = review_xml()
             stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
             reviews = [
-                {'id': story['id'], 'keep': False, 'reason': 'Not suitable'}
+                {'id': story['id'], 'keep': False, 'safe_topic': True, 'reason': 'Not suitable'}
                 for story in stories
             ]
             with patch('scripts.refresh_stories.fetch_text', return_value=xml):
@@ -194,17 +215,18 @@ class ReviewStoriesTest(unittest.TestCase):
     def test_review_validation_rejects_invalid_ids_schema_and_reasons(self):
         candidates = [{'id': 'a'}, {'id': 'b'}]
         valid = [
-            {'id': 'a', 'keep': True, 'reason': 'Good'},
-            {'id': 'b', 'keep': False, 'reason': 'Not good'},
+            {'id': 'a', 'keep': True, 'safe_topic': True, 'reason': 'Good'},
+            {'id': 'b', 'keep': False, 'safe_topic': True, 'reason': 'Not good'},
         ]
         cases = {
-            'unknown ID': {'reviews': [valid[0], {'id': 'x', 'keep': True, 'reason': 'Unknown'}]},
+            'unknown ID': {'reviews': [valid[0], {'id': 'x', 'keep': True, 'safe_topic': True, 'reason': 'Unknown'}]},
             'duplicate ID': {'reviews': [valid[0], valid[0]]},
             'missing ID': {'reviews': [valid[0]]},
             'extra top-level key': {'reviews': valid, 'extra': True},
-            'invalid keep': {'reviews': [{'id': 'a', 'keep': 'yes', 'reason': 'Good'}, valid[1]]},
-            'empty reason': {'reviews': [{'id': 'a', 'keep': True, 'reason': ' '}, valid[1]]},
-            'long reason': {'reviews': [{'id': 'a', 'keep': True, 'reason': 'x' * 281}, valid[1]]},
+            'invalid keep': {'reviews': [{'id': 'a', 'keep': 'yes', 'safe_topic': True, 'reason': 'Good'}, valid[1]]},
+            'invalid safe topic': {'reviews': [{'id': 'a', 'keep': True, 'safe_topic': 'yes', 'reason': 'Good'}, valid[1]]},
+            'empty reason': {'reviews': [{'id': 'a', 'keep': True, 'safe_topic': True, 'reason': ' '}, valid[1]]},
+            'long reason': {'reviews': [{'id': 'a', 'keep': True, 'safe_topic': True, 'reason': 'x' * 281}, valid[1]]},
             'extra entry key': {'reviews': [{**valid[0], 'extra': True}, valid[1]]},
         }
         for name, payload in cases.items():
@@ -268,8 +290,8 @@ class ReviewStoriesTest(unittest.TestCase):
 
     def test_missing_reviews_retry_only_missing_ids_once(self):
         candidates = [candidate('a'), candidate('b')]
-        first = {'reviews': [{'id': 'a', 'keep': True, 'reason': 'Good'}]}
-        second = {'reviews': [{'id': 'b', 'keep': False, 'reason': 'Not good'}]}
+        first = {'reviews': [{'id': 'a', 'keep': True, 'safe_topic': True, 'reason': 'Good'}]}
+        second = {'reviews': [{'id': 'b', 'keep': False, 'safe_topic': True, 'reason': 'Not good'}]}
         calls = []
         entries = review_candidates(
             candidates,
@@ -295,7 +317,7 @@ class ReviewStoriesTest(unittest.TestCase):
         self.assertEqual([entry['keep'] for entry in entries], [True, False])
 
     def test_invalid_first_review_is_not_retried(self):
-        invalid = {'reviews': [{'id': 'unknown', 'keep': True, 'reason': 'Unknown'}]}
+        invalid = {'reviews': [{'id': 'unknown', 'keep': True, 'safe_topic': True, 'reason': 'Unknown'}]}
         calls = []
         with self.assertRaises(ReviewError):
             review_candidates(
@@ -318,7 +340,7 @@ class ReviewStoriesTest(unittest.TestCase):
             seen_before = seen.read_text(encoding='utf-8')
             xml = review_xml()
             stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
-            first = {'reviews': [{'id': stories[0]['id'], 'keep': True, 'reason': 'Good'}]}
+            first = {'reviews': [{'id': stories[0]['id'], 'keep': True, 'safe_topic': True, 'reason': 'Good'}]}
             second = {'reviews': []}
             calls = []
             with patch('scripts.refresh_stories.fetch_text', return_value=xml):
@@ -340,21 +362,213 @@ class ReviewStoriesTest(unittest.TestCase):
             self.assertEqual(seen.read_text(encoding='utf-8'), seen_before)
             self.assertFalse(report.exists())
 
+    def test_curation_requires_constructive_and_safe_topic(self):
+        story = parse_feed(review_xml(), SOURCE, datetime.now(UTC))[0][1]
+        for keep, safe_topic, expected in [
+            (True, True, True),
+            (False, True, False),
+            (True, False, False),
+        ]:
+            with self.subTest(keep=keep, safe_topic=safe_topic):
+                entries = build_curation_entries(
+                    [reviewed(story, keep=keep, safe_topic=safe_topic)],
+                    set(),
+                    datetime.now(UTC),
+                    [SOURCE],
+                )
+                self.assertEqual(entries[0]['preliminary_eligible'], expected)
+                self.assertEqual(entries[0]['components']['constructive'], keep)
+                self.assertEqual(entries[0]['components']['safeTopic'], safe_topic)
+                self.assertFalse(entries[0]['components']['publication'])
+                self.assertFalse(entries[0]['eligible'])
+                audit = build_curation_audit(entries, 'test-model', datetime.now(UTC))
+                self.assertEqual(audit['status'], 'pending')
+                self.assertTrue(audit['reviewComplete'])
+                self.assertEqual(len(audit['stories'][0]['components']), 10)
+
+    def test_deterministic_components_reject_invalid_story_data(self):
+        now = datetime.now(UTC)
+        original = parse_feed(review_xml(), SOURCE, now)[0][1]
+        cases = [
+            ('source', {'sourceUrl': 'https://example.com/story'}, set()),
+            ('fresh', {'_publishedAt': (now - timedelta(hours=25)).isoformat()}, set()),
+            ('unique', {}, {original['sourceUrl']}),
+            ('stableId', {'id': 'wrong-id'}, set()),
+            ('headline', {'headline': ''}, set()),
+            ('summary', {'body': []}, set()),
+            ('metadata', {'photoColor': 'red'}, set()),
+        ]
+        for component, changes, existing_urls in cases:
+            with self.subTest(component=component):
+                story = deepcopy(original)
+                story.update(changes)
+                entries = build_curation_entries(
+                    [reviewed(story)],
+                    existing_urls,
+                    now,
+                    [SOURCE],
+                )
+                self.assertFalse(entries[0]['components'][component])
+                self.assertFalse(entries[0]['preliminary_eligible'])
+
+    def test_finalize_marks_publication_and_eligibility(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            stories = [story for _, story in parse_feed(review_xml(), SOURCE, now)]
+            entries = build_curation_entries(
+                [reviewed(stories[0]), reviewed(stories[1], keep=False)],
+                set(),
+                now,
+                [SOURCE],
+            )
+            audit = build_curation_audit(entries, 'test-model', now)
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(audit), encoding='utf-8')
+            pool_path = root / 'stories.json'
+            public_story = {key: value for key, value in stories[0].items() if not key.startswith('_')}
+            pool_path.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [public_story]}), encoding='utf-8')
+            report_path = root / 'review.md'
+
+            eligible = finalize_curation(audit_path, pool_path, report_path)
+
+            self.assertEqual(eligible, 1)
+            finalized = json.loads(audit_path.read_text(encoding='utf-8'))
+            self.assertEqual(finalized['status'], 'complete')
+            self.assertEqual(finalized['ci'], {'python': True, 'node': True, 'build': True})
+            self.assertTrue(finalized['stories'][0]['eligible'])
+            self.assertTrue(all(finalized['stories'][0]['components'].values()))
+            self.assertFalse(finalized['stories'][1]['eligible'])
+            self.assertFalse(finalized['stories'][1]['components']['constructive'])
+            markdown = report_path.read_text(encoding='utf-8')
+            self.assertIn('Naar app', markdown)
+            self.assertIn('Afgewezen', markdown)
+            self.assertIn('10/10', markdown)
+
+    def test_finalize_rejects_pool_mismatch_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            story = parse_feed(review_xml(), SOURCE, now)[0][1]
+            entries = build_curation_entries([reviewed(story)], set(), now, [SOURCE])
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now)), encoding='utf-8')
+            before = audit_path.read_text(encoding='utf-8')
+            pool_path = root / 'stories.json'
+            pool_path.write_text(EMPTY_POOL, encoding='utf-8')
+            report_path = root / 'review.md'
+
+            with self.assertRaises(ValueError):
+                finalize_curation(audit_path, pool_path, report_path)
+
+            self.assertEqual(audit_path.read_text(encoding='utf-8'), before)
+            self.assertFalse(report_path.exists())
+
+    def test_finalize_allows_unchanged_pool_when_all_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            story = parse_feed(review_xml(), SOURCE, now)[0][1]
+            entries = build_curation_entries([reviewed(story, keep=False)], set(), now, [SOURCE])
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now, {story['id']})), encoding='utf-8')
+            pool_path = root / 'stories.json'
+            public_story = {key: value for key, value in story.items() if not key.startswith('_')}
+            pool_path.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [public_story]}), encoding='utf-8')
+            before = pool_path.read_text(encoding='utf-8')
+
+            eligible = finalize_curation(audit_path, pool_path, root / 'review.md')
+
+            self.assertEqual(eligible, 0)
+            self.assertEqual(pool_path.read_text(encoding='utf-8'), before)
+            finalized = json.loads(audit_path.read_text(encoding='utf-8'))
+            self.assertFalse(finalized['stories'][0]['eligible'])
+
+    def test_finalize_rejects_pool_change_when_all_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            story = parse_feed(review_xml(), SOURCE, now)[0][1]
+            entries = build_curation_entries([reviewed(story, keep=False)], set(), now, [SOURCE])
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now)), encoding='utf-8')
+            pool_path = root / 'stories.json'
+            public_story = {key: value for key, value in story.items() if not key.startswith('_')}
+            pool_path.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [public_story]}), encoding='utf-8')
+
+            with self.assertRaises(ValueError):
+                finalize_curation(audit_path, pool_path, root / 'review.md')
+
+    def test_run_and_finalize_work_end_to_end_with_mocked_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = write_sources(root)
+            output = root / 'stories.json'
+            seen = root / 'seen.json'
+            report = root / 'review.md'
+            audit_path = root / 'curation-audit.json'
+            output.write_text(EMPTY_POOL, encoding='utf-8')
+            xml = review_xml()
+            stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
+            reviews = [
+                {'id': story['id'], 'keep': True, 'safe_topic': True, 'reason': 'Constructive and safe'}
+                for story in stories
+            ]
+            with patch('scripts.refresh_stories.fetch_text', return_value=xml):
+                run(
+                    sources,
+                    output,
+                    seen,
+                    10,
+                    24,
+                    review=True,
+                    review_path=report,
+                    audit_path=audit_path,
+                    api_key='test-key',
+                    model='test-model',
+                    opener=api_opener(reviews, []),
+                )
+
+            eligible = finalize_curation(audit_path, output, report)
+
+            self.assertEqual(eligible, 2)
+            pool = json.loads(output.read_text(encoding='utf-8'))
+            self.assertEqual(len(pool['stories']), 2)
+            self.assertTrue(all('_publishedAt' not in story for story in pool['stories']))
+            audit = json.loads(audit_path.read_text(encoding='utf-8'))
+            self.assertEqual(audit['status'], 'complete')
+            self.assertTrue(all(story['eligible'] for story in audit['stories']))
+            self.assertEqual(report.read_text(encoding='utf-8').count('Naar app'), 2)
+
+    def test_workflow_finalizes_and_merges_only_after_green_checks(self):
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/candidates.yml').read_text(encoding='utf-8')
+        self.assertIn('branch="candidates/$day-${GITHUB_RUN_ID}"', workflow)
+        self.assertIn('scripts.finalize_curation', workflow)
+        self.assertIn('scripts/curation-audit.json', workflow)
+        self.assertIn('gh pr checks "$PR_URL" --repo "$GITHUB_REPOSITORY" --watch', workflow)
+        self.assertIn('gh pr merge "$PR_URL" --repo "$GITHUB_REPOSITORY" --merge', workflow)
+        self.assertLess(workflow.index('Finalize curation audit'), workflow.index('Publish review pull request'))
+        self.assertLess(workflow.index('Publish review pull request'), workflow.index('Merge candidates after green checks'))
+
     def test_markdown_report_escapes_pipes_and_newlines(self):
-        entries = [{
-            'candidate': {
+        audit = {
+            'stories': [{
                 'headline': 'A | title',
                 'source': 'Science | Daily',
                 'sourceUrl': 'https://www.sciencedaily.com/story_(1)',
-            },
-            'keep': True,
-            'reason': 'First line\nSecond | <b>reason</b>',
-        }]
-        markdown = render_review_markdown(entries)
+                'components': {name: True for name in COMPONENT_NAMES},
+                'preliminaryEligible': True,
+                'eligible': True,
+                'reviewReason': 'First line\nSecond | <b>reason</b>',
+            }],
+        }
+        markdown = render_curation_markdown(audit)
         self.assertIn('A \\| title', markdown)
         self.assertIn('Science \\| Daily', markdown)
         self.assertIn('First line Second \\| &lt;b&gt;reason&lt;/b&gt;', markdown)
         self.assertIn('story_%281%29', markdown)
+        self.assertIn('10/10', markdown)
+        self.assertIn('Naar app', markdown)
         self.assertEqual(len(markdown.splitlines()), 3)
 
 

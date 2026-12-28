@@ -35,15 +35,28 @@ The script:
 - never downloads full articles or photographs;
 - leaves the existing pool unchanged when fetching fails or no new candidates are available.
 
-The daily GitHub Actions workflow runs at 06:17 UTC and opens a review pull request. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Its selection is advisory: a person must review every decision before merging. The workflow does not push to `main`. Generation is skipped when a candidate branch or an open candidate pull request already exists. Merging a candidate PR replaces the current approved pool and starts the normal Pages deployment.
+The daily GitHub Actions workflow runs at 06:17 UTC. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Candidate branches have unique run IDs. After the PR checks are green, the workflow merges the candidate PR automatically; merging replaces the current approved pool and starts the normal Pages deployment.
 
-### Mistral review and review location
+### Automatic curation and audit
 
-Before enabling the reviewed workflow, add `MISTRAL_API_KEY` as a GitHub Actions secret. The optional `MISTRAL_MODEL` variable overrides the default `mistral-small-latest` model. The API key is read from the environment and is never written to the repository or logs.
+Before enabling the workflow, add `MISTRAL_API_KEY` as a GitHub Actions secret and enable **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**. The optional `MISTRAL_MODEL` variable overrides the default `mistral-small-latest` model. The API key is read from the environment and is never written to the repository or logs. Branch protection can still prevent the automatic merge; in that case the PR remains open and nothing is published.
 
-The **AI review** table appears in both the candidate PR description and the GitHub Actions run summary. It lists every evaluated candidate, including rejected stories, with the model's decision, short reason and source link. Rejected stories are not added to the app pool. Feed URLs are marked as seen after a successful run, including rejected and unselected candidates. When every evaluated candidate is rejected, the pool stays unchanged and the PR can contain only the seen-data update plus the review table.
+Every candidate must pass all 10 components:
 
-The request uses `temperature: 0`, a strict JSON schema and explicit instructions to return every ID. Unknown or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed without a retry. Missing IDs trigger exactly one retry with only those candidates. If the retry is also incomplete or invalid, the pool and seen data are not changed and no candidate PR is opened.
+1. HTTPS source on an approved host;
+2. published within 24 hours and not more than five minutes in the future;
+3. canonical URL not present in the current pool or seen data;
+4. stable, unique ID with at most 10 candidates;
+5. clean, nonempty headline of at most 200 characters;
+6. clean, nonempty summary of at most 500 characters without a full article;
+7. complete valid metadata, language and category;
+8. constructive tone (`keep: true` in the structured AI review);
+9. no high-risk or ambiguous topic (`safe_topic: true` in the structured AI review);
+10. complete review, matching pool data and successful Python tests, Node tests and build.
+
+`scripts/curation-audit.json` records every component result, the model, the review reason and the final eligibility of every candidate. The **AI review** table in the PR description and Actions run summary shows the component score, decision, reason and source link. Components 8 and 9 are AI judgments and can be wrong; automatic publication explicitly accepts that risk. The previous pool can be restored by reverting the merge in Git history.
+
+Unknown or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed without a retry. Missing IDs trigger exactly one retry with only those candidates. An incomplete or invalid retry, a pool that does not match the audit, a changed pool while every candidate is rejected, or failed CI prevents publication. If every candidate is rejected, the existing pool must remain exactly unchanged and the PR contains only seen-data and audit updates.
 
 Run the generator manually without AI review with:
 
@@ -54,10 +67,10 @@ npm run refresh-candidates
 To make a real Mistral API request, first set `MISTRAL_API_KEY` in your local environment, optionally set `MISTRAL_MODEL`, and then run:
 
 ```sh
-npm run refresh-candidates -- --review --review-file /tmp/goodnews-review.md
+npm run refresh-candidates -- --review --review-file /tmp/goodnews-review.md --audit /tmp/goodnews-curation-audit.json
 ```
 
-This reviewed command uses your API budget and can incur costs. The Markdown report is written to the path passed with `--review-file`.
+This reviewed command uses your API budget and can incur costs. The Markdown report and pending curation audit are written to the paths passed with `--review-file` and `--audit`. Finalization and automatic merging happen only in the workflow after successful CI.
 
 This updates `public/data/stories.json` and `scripts/seen-urls.json`. To write both to temporary files instead:
 
