@@ -3,6 +3,8 @@ import type { Language, Story } from '../types'
 export const STORY_POOL_STORAGE_KEY = 'good-news-story-pool-v1'
 export const MAX_STORY_POOL_SIZE = 500
 
+export { filterByLanguage, getStoryLanguage } from './feed.ts'
+
 export interface StoryPoolStorage {
   getItem: (key: string) => string | null
   setItem: (key: string, value: string) => void
@@ -15,14 +17,6 @@ export interface StoryPoolResult {
 
 export function isLanguage(value: unknown): value is Language {
   return value === 'nl' || value === 'en'
-}
-
-export function getStoryLanguage(story: Story): Language {
-  return story.language ?? 'en'
-}
-
-export function filterByLanguage(stories: readonly Story[], language: Language): Story[] {
-  return stories.filter(story => getStoryLanguage(story) === language)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -4,8 +4,9 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 
 ## Features
 
-- Five stories per refresh, without a story-count setting.
-- A simple Nederlands/English language choice for stories and interface labels, without automatic translation.
+- Five unique stories per refresh, without a story-count setting.
+- A simple Nederlands/English language choice that prioritizes stories and labels in that language, without automatic translation.
+- The curated library supplements small pools, using another available language only when needed to complete the batch of five.
 - Native sharing with a copy-link fallback for browsers without a share sheet.
 - Automatic local read marking with a bounded history of 500 story IDs.
 - One text-size setting with standard and large options.
@@ -15,7 +16,7 @@ A mobile-first good news reader built with React, TypeScript and Vite. The produ
 - Sticky iPhone-friendly confirmation with safe-area handling and 44 px touch targets.
 - A separate quote button that opens a sourced nature quote with philosopher context.
 - A curated fallback library of 20 stories with visible source links and local Pexels photographs.
-- A small approved story pool in `public/data/stories.json`, cached for offline use after a successful fetch.
+- A rolling approved pool of at most 500 stories in `public/data/stories.json`, cached for offline use after a successful fetch.
 - Country preferences, settings and the longest reading session persisted in `localStorage`.
 - A text-only interface without emojis, using plain labels and a simple SVG image placeholder.
 
