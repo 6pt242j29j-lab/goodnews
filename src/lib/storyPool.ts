@@ -1,6 +1,7 @@
 import type { Language, Story } from '../types'
 
 export const STORY_POOL_STORAGE_KEY = 'good-news-story-pool-v1'
+export const MAX_STORY_POOL_SIZE = 500
 
 export interface StoryPoolStorage {
   getItem: (key: string) => string | null
@@ -79,8 +80,21 @@ function isStory(value: unknown): value is Story {
 }
 
 export function parseStoryPool(value: unknown): Story[] {
-  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.stories) || !value.stories.every(isStory)) {
+  if (
+    !isRecord(value)
+    || value.version !== 1
+    || !Array.isArray(value.stories)
+    || value.stories.length > MAX_STORY_POOL_SIZE
+    || !value.stories.every(isStory)
+  ) {
     throw new Error('Invalid story pool')
+  }
+  const ids = new Set<Story['id']>()
+  const urls = new Set<string>()
+  for (const story of value.stories) {
+    if (ids.has(story.id) || urls.has(story.sourceUrl)) throw new Error('Invalid story pool')
+    ids.add(story.id)
+    urls.add(story.sourceUrl)
   }
   return [...value.stories]
 }

@@ -11,11 +11,14 @@ from unittest.mock import patch
 
 from scripts.refresh_stories import (
     COMPONENT_NAMES,
+    MAX_POOL_STORIES,
     ReviewError,
     Source,
     build_curation_audit,
     build_curation_entries,
+    hash_story_pool,
     parse_feed,
+    public_story,
     render_curation_markdown,
     request_review,
     review_candidates,
@@ -113,6 +116,21 @@ def reviewed(story: dict, keep: bool = True, safe_topic: bool = True) -> dict:
         'keep': keep,
         'safe_topic': safe_topic,
         'reason': 'Review reason',
+    }
+
+
+def bank_story(story_id: str) -> dict:
+    return {
+        'id': story_id,
+        'headline': f'Headline {story_id}',
+        'date': '2026-12-25',
+        'source': 'ScienceDaily',
+        'sourceUrl': f'https://www.sciencedaily.com/{story_id}',
+        'body': ['Summary'],
+        'countries': ['Global'],
+        'photoColor': '#DDE8D5',
+        'language': 'en',
+        'category': 'science',
     }
 
 
@@ -383,7 +401,13 @@ class ReviewStoriesTest(unittest.TestCase):
                 self.assertEqual(entries[0]['components']['safeTopic'], safe_topic)
                 self.assertFalse(entries[0]['components']['publication'])
                 self.assertFalse(entries[0]['eligible'])
-                audit = build_curation_audit(entries, 'test-model', datetime.now(UTC))
+                audit = build_curation_audit(
+                    entries,
+                    'test-model',
+                    datetime.now(UTC),
+                    expected_stories=[entry['candidate'] for entry in entries if entry['preliminary_eligible']],
+                )
+                self.assertEqual(audit['version'], 2)
                 self.assertEqual(audit['status'], 'pending')
                 self.assertTrue(audit['reviewComplete'])
                 self.assertEqual(len(audit['stories'][0]['components']), 10)
@@ -438,7 +462,7 @@ class ReviewStoriesTest(unittest.TestCase):
                 now,
                 [SOURCE],
             )
-            audit = build_curation_audit(entries, 'test-model', now)
+            audit = build_curation_audit(entries, 'test-model', now, expected_stories=[stories[0]])
             audit_path = root / 'curation-audit.json'
             audit_path.write_text(json.dumps(audit), encoding='utf-8')
             pool_path = root / 'stories.json'
@@ -468,7 +492,7 @@ class ReviewStoriesTest(unittest.TestCase):
             story = parse_feed(review_xml(), SOURCE, now)[0][1]
             entries = build_curation_entries([reviewed(story)], set(), now, [SOURCE])
             audit_path = root / 'curation-audit.json'
-            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now)), encoding='utf-8')
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now, expected_stories=[story])), encoding='utf-8')
             before = audit_path.read_text(encoding='utf-8')
             pool_path = root / 'stories.json'
             pool_path.write_text(EMPTY_POOL, encoding='utf-8')
@@ -487,7 +511,7 @@ class ReviewStoriesTest(unittest.TestCase):
             story = parse_feed(review_xml(), SOURCE, now)[0][1]
             entries = build_curation_entries([reviewed(story, keep=False)], set(), now, [SOURCE])
             audit_path = root / 'curation-audit.json'
-            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now, {story['id']})), encoding='utf-8')
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now, [story['id']], expected_stories=[story])), encoding='utf-8')
             pool_path = root / 'stories.json'
             public_story = {key: value for key, value in story.items() if not key.startswith('_')}
             pool_path.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [public_story]}), encoding='utf-8')
@@ -507,13 +531,131 @@ class ReviewStoriesTest(unittest.TestCase):
             story = parse_feed(review_xml(), SOURCE, now)[0][1]
             entries = build_curation_entries([reviewed(story, keep=False)], set(), now, [SOURCE])
             audit_path = root / 'curation-audit.json'
-            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now)), encoding='utf-8')
+            audit_path.write_text(json.dumps(build_curation_audit(entries, 'test-model', now, expected_stories=[])), encoding='utf-8')
             pool_path = root / 'stories.json'
             public_story = {key: value for key, value in story.items() if not key.startswith('_')}
             pool_path.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [public_story]}), encoding='utf-8')
 
             with self.assertRaises(ValueError):
                 finalize_curation(audit_path, pool_path, root / 'review.md')
+
+    def test_finalize_rejects_legacy_audit_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            story = parse_feed(review_xml(), SOURCE, now)[0][1]
+            entries = build_curation_entries([reviewed(story)], set(), now, [SOURCE])
+            audit = build_curation_audit(entries, 'test-model', now, expected_stories=[story])
+            audit['version'] = 1
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(audit), encoding='utf-8')
+            pool_path = root / 'stories.json'
+            pool_path.write_text(json.dumps({
+                'version': 1,
+                'updatedAt': None,
+                'stories': [public_story(story)],
+            }), encoding='utf-8')
+
+            with self.assertRaises(ValueError):
+                finalize_curation(audit_path, pool_path, root / 'review.md')
+
+    def test_finalize_rejects_existing_content_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            existing = bank_story('existing')
+            new = parse_feed(review_xml(), SOURCE, now)[0][1]
+            entries = build_curation_entries([reviewed(new)], set(), now, [SOURCE])
+            expected = [new, existing]
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(build_curation_audit(
+                entries,
+                'test-model',
+                now,
+                [existing['id']],
+                expected_stories=expected,
+            )), encoding='utf-8')
+            before = audit_path.read_text(encoding='utf-8')
+            tampered = deepcopy(existing)
+            tampered['headline'] = 'Tampered headline'
+            pool_path = root / 'stories.json'
+            pool_path.write_text(json.dumps({
+                'version': 1,
+                'updatedAt': None,
+                'stories': [public_story(new), tampered],
+            }), encoding='utf-8')
+
+            with self.assertRaises(ValueError):
+                finalize_curation(audit_path, pool_path, root / 'review.md')
+
+            self.assertEqual(audit_path.read_text(encoding='utf-8'), before)
+            self.assertFalse((root / 'review.md').exists())
+
+    def test_finalize_rejects_pool_above_500(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(UTC)
+            new = parse_feed(review_xml(), SOURCE, now)[0][1]
+            existing = [bank_story(f'existing-{index}') for index in range(MAX_POOL_STORIES)]
+            expected = [new, *existing]
+            entries = build_curation_entries([reviewed(new)], set(), now, [SOURCE])
+            audit_path = root / 'curation-audit.json'
+            audit_path.write_text(json.dumps(build_curation_audit(
+                entries,
+                'test-model',
+                now,
+                [story['id'] for story in existing],
+                expected_stories=expected,
+            )), encoding='utf-8')
+            pool_path = root / 'stories.json'
+            pool_path.write_text(json.dumps({
+                'version': 1,
+                'updatedAt': None,
+                'stories': [public_story(story) for story in expected],
+            }), encoding='utf-8')
+
+            with self.assertRaises(ValueError):
+                finalize_curation(audit_path, pool_path, root / 'review.md')
+
+    def test_run_appends_and_finalize_preserves_existing_story(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = write_sources(root)
+            output = root / 'stories.json'
+            seen = root / 'seen.json'
+            report = root / 'review.md'
+            audit_path = root / 'curation-audit.json'
+            existing = bank_story('existing')
+            output.write_text(json.dumps({'version': 1, 'updatedAt': None, 'stories': [existing]}), encoding='utf-8')
+            xml = review_xml()
+            stories = [story for _, story in parse_feed(xml, SOURCE, datetime.now(UTC))]
+            reviews = [
+                {'id': story['id'], 'keep': True, 'safe_topic': True, 'reason': 'Constructive and safe'}
+                for story in stories
+            ]
+            with patch('scripts.refresh_stories.fetch_text', return_value=xml):
+                run(
+                    sources,
+                    output,
+                    seen,
+                    10,
+                    24,
+                    review=True,
+                    review_path=report,
+                    audit_path=audit_path,
+                    api_key='test-key',
+                    model='test-model',
+                    opener=api_opener(reviews, []),
+                )
+
+            self.assertEqual(finalize_curation(audit_path, output, report), 2)
+            pool = json.loads(output.read_text(encoding='utf-8'))
+            self.assertEqual(len(pool['stories']), 3)
+            self.assertEqual({story['id'] for story in pool['stories'][:2]}, {story['id'] for story in stories})
+            self.assertEqual(pool['stories'][2], existing)
+            audit = json.loads(audit_path.read_text(encoding='utf-8'))
+            self.assertEqual(audit['existingPoolIds'], ['existing'])
+            self.assertEqual(audit['expectedPoolHash'], hash_story_pool(pool['stories']))
 
     def test_run_and_finalize_work_end_to_end_with_mocked_review(self):
         with tempfile.TemporaryDirectory() as directory:

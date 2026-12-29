@@ -7,6 +7,8 @@ import sys
 
 from scripts.refresh_stories import (
     COMPONENT_NAMES,
+    MAX_POOL_STORIES,
+    hash_story_pool,
     render_curation_markdown,
     write_curation_audit,
 )
@@ -19,14 +21,17 @@ def load_json(path: Path) -> dict:
     return value
 
 
-def validate_pool(pool: dict) -> set[object]:
+def validate_pool(pool: dict) -> list[object]:
     if pool.get('version') != 1 or not isinstance(pool.get('stories'), list):
         raise ValueError('Story pool is invalid')
     ids: list[object] = []
+    urls: set[str] = set()
     required = ('id', 'headline', 'date', 'source', 'sourceUrl', 'body', 'countries', 'photoColor')
     for story in pool['stories']:
         if not isinstance(story, dict) or any(key not in story for key in required):
             raise ValueError('Story pool contains incomplete stories')
+        if any(key.startswith('_') for key in story):
+            raise ValueError('Story pool contains internal fields')
         story_id = story['id']
         if isinstance(story_id, bool) or not isinstance(story_id, (str, int)):
             raise ValueError('Story pool contains an invalid ID')
@@ -36,16 +41,17 @@ def validate_pool(pool: dict) -> set[object]:
             raise ValueError('Story pool contains an invalid body')
         if not isinstance(story['countries'], list) or not all(isinstance(country, str) for country in story['countries']):
             raise ValueError('Story pool contains invalid countries')
+        if story_id in ids or story['sourceUrl'] in urls:
+            raise ValueError('Story pool contains duplicate stories')
         ids.append(story_id)
-    if len(set(ids)) != len(ids):
-        raise ValueError('Story pool contains duplicate IDs')
-    return set(ids)
+        urls.add(story['sourceUrl'])
+    return ids
 
 
 def finalize_curation(audit_path: Path, pool_path: Path, report_path: Path) -> int:
     audit = load_json(audit_path)
     if (
-        audit.get('version') != 1
+        audit.get('version') != 2
         or audit.get('reviewComplete') is not True
         or audit.get('status') != 'pending'
         or not isinstance(audit.get('stories'), list)
@@ -76,14 +82,26 @@ def finalize_curation(audit_path: Path, pool_path: Path, report_path: Path) -> i
 
     preserve_pool = audit.get('preservePool')
     existing_pool_ids = audit.get('existingPoolIds')
-    if type(preserve_pool) is not bool or not isinstance(existing_pool_ids, list):
+    expected_pool_hash = audit.get('expectedPoolHash')
+    if (
+        type(preserve_pool) is not bool
+        or not isinstance(existing_pool_ids, list)
+        or not isinstance(expected_pool_hash, str)
+        or len(expected_pool_hash) != 64
+        or preserve_pool == bool(expected_ids)
+    ):
         raise ValueError('Curation audit has invalid pool preservation data')
 
-    pool_ids = validate_pool(load_json(pool_path))
+    pool = load_json(pool_path)
+    pool_ids = validate_pool(pool)
+    if hash_story_pool(pool['stories']) != expected_pool_hash:
+        raise ValueError('Story pool content does not match the curation audit')
+    if len(pool_ids) > MAX_POOL_STORIES:
+        raise ValueError('Story pool exceeds the 500-story limit')
     if preserve_pool:
-        if expected_ids or pool_ids != set(existing_pool_ids):
+        if pool_ids != existing_pool_ids:
             raise ValueError('Story pool changed while all candidates were rejected')
-    elif pool_ids != expected_ids:
+    elif not expected_ids.issubset(pool_ids):
         raise ValueError('Story pool does not match the preliminary curation results')
 
     for story in audit['stories']:

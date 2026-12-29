@@ -15,6 +15,7 @@ import {
   filterByLanguage,
   getStoryLanguage,
   loadStoryPool,
+  MAX_STORY_POOL_SIZE,
   parseStoryPool,
   STORY_POOL_STORAGE_KEY,
 } from '../src/lib/storyPool.ts'
@@ -129,11 +130,11 @@ test('quotes become sourced article cards with philosopher context', () => {
 })
 
 test('story pools validate data and filter languages without translating', () => {
-  const dutch = makeStory({ id: 'nl', language: 'nl' })
-  const english = makeStory({ id: 'en', language: 'en', category: 'science' })
-  const nature = makeStory({ id: 'nature', category: 'nature' })
-  const people = makeStory({ id: 'people', category: 'people' })
-  const legacy = makeStory({ id: 'legacy' })
+  const dutch = makeStory({ id: 'nl', language: 'nl', sourceUrl: 'https://example.com/nl' })
+  const english = makeStory({ id: 'en', language: 'en', category: 'science', sourceUrl: 'https://example.com/en' })
+  const nature = makeStory({ id: 'nature', category: 'nature', sourceUrl: 'https://example.com/nature' })
+  const people = makeStory({ id: 'people', category: 'people', sourceUrl: 'https://example.com/people' })
+  const legacy = makeStory({ id: 'legacy', sourceUrl: 'https://example.com/legacy' })
   const pool = { version: 1, updatedAt: null, stories: [dutch, english, nature, people, legacy] }
   assert.deepEqual(parseStoryPool(pool), [dutch, english, nature, people, legacy])
   assert.equal(getStoryLanguage(legacy), 'en')
@@ -143,9 +144,26 @@ test('story pools validate data and filter languages without translating', () =>
   assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory({ sourceUrl: 'http://unsafe.example' })] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), language: 'de' }] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), category: 'other' }] }))
+  assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory(), makeStory()] }))
+  assert.throws(() => parseStoryPool({
+    version: 1,
+    stories: [makeStory(), makeStory({ id: 'different-id' })],
+  }))
+  const fullPool = Array.from({ length: MAX_STORY_POOL_SIZE }, (_, index) => makeStory({
+    id: `story-${index}`,
+    sourceUrl: `https://example.com/story-${index}`,
+  }))
+  assert.equal(parseStoryPool({ version: 1, stories: fullPool }).length, MAX_STORY_POOL_SIZE)
+  assert.throws(() => parseStoryPool({
+    version: 1,
+    stories: Array.from({ length: MAX_STORY_POOL_SIZE + 1 }, (_, index) => makeStory({
+      id: `story-${index}`,
+      sourceUrl: `https://example.com/story-${index}`,
+    })),
+  }))
   const actualPool = JSON.parse(readFileSync(new URL('../public/data/stories.json', import.meta.url), 'utf8'))
   const actualStories = parseStoryPool(actualPool)
-  assert.ok(actualStories.length <= 10)
+  assert.ok(actualStories.length <= MAX_STORY_POOL_SIZE)
   assert.equal(new Set(actualStories.map(story => story.sourceUrl)).size, actualStories.length)
 })
 
@@ -296,7 +314,7 @@ test('settings removes the refresh timer and keeps accessible preferences', () =
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v14'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v15'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))

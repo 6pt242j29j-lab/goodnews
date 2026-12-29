@@ -7,10 +7,12 @@ import unittest
 from unittest.mock import patch
 
 from scripts.refresh_stories import (
+    MAX_POOL_STORIES,
     Source,
     canonicalize_url,
     clean_text,
     load_sources,
+    merge_story_pool,
     parse_feed,
     run,
     select_candidates,
@@ -38,6 +40,21 @@ def item(title: str, link: str, published: str, description: str = '') -> str:
         f'<item><title>{title}</title><link>{link}</link>'
         f'<pubDate>{published}</pubDate><description>{description}</description></item>'
     )
+
+
+def pool_story(index: int) -> dict:
+    return {
+        'id': f'story-{index}',
+        'headline': f'Story {index}',
+        'date': '2026-12-25',
+        'source': 'ScienceDaily',
+        'sourceUrl': f'https://www.sciencedaily.com/story-{index}',
+        'body': ['Summary'],
+        'countries': ['Global'],
+        'photoColor': '#DDE8D5',
+        'language': 'en',
+        'category': 'science',
+    }
 
 
 class RefreshStoriesTest(unittest.TestCase):
@@ -97,6 +114,29 @@ class RefreshStoriesTest(unittest.TestCase):
         self.assertEqual(len(selected), 2)
         self.assertEqual(selected[0]['sourceUrl'], 'https://www.sciencedaily.com/story-1')
         self.assertEqual(selected[1]['sourceUrl'], 'https://www.sciencedaily.com/story-2')
+
+    def test_merge_story_pool_deduplicates_ids_and_urls(self):
+        existing = [pool_story(1)]
+        new = [
+            {**pool_story(2), 'sourceUrl': existing[0]['sourceUrl']},
+            {**pool_story(3), 'id': existing[0]['id']},
+            pool_story(4),
+        ]
+        merged = merge_story_pool(existing, new)
+        self.assertEqual([story['id'] for story in merged], ['story-4', 'story-1'])
+
+    def test_merge_story_pool_evicts_only_the_oldest_above_500(self):
+        self.assertEqual(MAX_POOL_STORIES, 500)
+        existing = [pool_story(index) for index in range(MAX_POOL_STORIES)]
+        duplicate = {**pool_story(10), 'headline': 'Duplicate replacement'}
+        merged = merge_story_pool(existing, [duplicate, pool_story(500)])
+        self.assertEqual(len(merged), MAX_POOL_STORIES)
+        self.assertEqual(merged[0]['id'], 'story-500')
+        self.assertEqual(merged[-1]['id'], 'story-498')
+        self.assertNotIn('story-499', {story['id'] for story in merged})
+        self.assertEqual(merged[11]['headline'], 'Story 10')
+        self.assertEqual(len({story['id'] for story in merged}), MAX_POOL_STORIES)
+        self.assertEqual(len({story['sourceUrl'] for story in merged}), MAX_POOL_STORIES)
 
     def test_load_sources_rejects_an_empty_allowlist(self):
         with tempfile.TemporaryDirectory() as directory:

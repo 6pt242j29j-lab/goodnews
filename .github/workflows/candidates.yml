@@ -130,7 +130,7 @@ jobs:
           - Constructive tone and safe-topic decisions are AI judgments and can be wrong.
           - The commit is checked for content drift before pushing. The merge uses the successful pre-PR CI run; no second PR CI run is required.
           - A failure leaves the candidate unpublished.
-          - Merging replaces the current approved pool and explicitly starts main CI and the Pages deployment.
+          - Merging adds eligible stories to the rolling 500-story pool and explicitly starts main CI and the Pages deployment.
 
           ## Verification
           - Python tests, Node tests and the production build passed on the exact committed contents.

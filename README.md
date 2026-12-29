@@ -32,10 +32,11 @@ The script:
 - removes tracking parameters, duplicate URLs, old items and emoji;
 - remembers all URLs from the previous run in `scripts/seen-urls.json`, so repeating the same feed is idempotent even when the candidate limit was reached;
 - stores only the title, short summary, source, date, language, category (`science`, `nature` or `people`) and source link;
+- adds eligible stories to a rolling pool of at most 500, newest first, and evicts the oldest only when the limit is exceeded;
 - never downloads full articles or photographs;
-- leaves the existing pool unchanged when fetching fails or no new candidates are available.
+- leaves the existing pool unchanged when fetching fails, no new candidates are available or every candidate is rejected.
 
-The daily GitHub Actions workflow runs at 06:17 UTC. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Candidate branches have unique run IDs. One CI run tests the exact candidate contents; clean-tree checks confirm that nothing changed afterward. The workflow then creates the candidate PR and merges it directly using that successful pre-PR CI, without waiting for a second PR workflow. Because a merge performed with `GITHUB_TOKEN` does not emit a normal push event, the workflow explicitly dispatches main CI and the Pages deployment after merging. Merging replaces the current approved pool.
+The daily GitHub Actions workflow runs at 06:17 UTC. It makes an initial Mistral Chat Completions request with strict JSON output and at most one retry containing only IDs missing from the first valid response. The model receives only IDs, titles, short summaries and source URLs, never full articles. Candidate branches have unique run IDs. One CI run tests the exact candidate contents; clean-tree checks confirm that nothing changed afterward. The workflow then creates the candidate PR and merges it directly using that successful pre-PR CI, without waiting for a second PR workflow. Because a merge performed with `GITHUB_TOKEN` does not emit a normal push event, the workflow explicitly dispatches main CI and the Pages deployment after merging. Merging adds eligible stories to the rolling 500-story pool instead of replacing it.
 
 ### Automatic curation and audit
 
@@ -54,7 +55,7 @@ Every candidate must pass all 10 components:
 9. no high-risk or ambiguous topic (`safe_topic: true` in the structured AI review);
 10. complete review, matching pool data and successful Python tests, Node tests and build.
 
-`scripts/curation-audit.json` records every component result, the model, the review reason and the final eligibility of every candidate. The **AI review** table in the PR description and Actions run summary shows the component score, decision, reason and source link. Components 8 and 9 are AI judgments and can be wrong; automatic publication explicitly accepts that risk. The previous pool can be restored by reverting the merge in Git history.
+`scripts/curation-audit.json` records every component result, the model, the review reason, the final eligibility of every candidate and a SHA-256 hash of the complete expected pool content and order. The **AI review** table in the PR description and Actions run summary shows the component score, decision, reason and source link. Components 8 and 9 are AI judgments and can be wrong; automatic publication explicitly accepts that risk. The previous pool can be restored by reverting the merge in Git history.
 
 Unknown or duplicate IDs, invalid decisions, empty or overlong reasons, malformed responses, missing credentials, timeouts and API errors fail closed without a retry. Missing IDs trigger exactly one retry with only those candidates. An incomplete or invalid retry, a pool that does not match the audit, a changed pool while every candidate is rejected, or failed CI prevents publication. If every candidate is rejected, the existing pool must remain exactly unchanged and the PR contains only seen-data and audit updates.
 
