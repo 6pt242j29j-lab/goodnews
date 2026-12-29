@@ -6,6 +6,7 @@ import { STORIES } from '../src/data/stories.ts'
 import {
   getNextStartIndex,
   getStoryBatch,
+  getStoryPoolWithFallback,
   getStoryScrollOptions,
   isLocalStory,
   quoteToStory,
@@ -15,6 +16,7 @@ import {
   filterByLanguage,
   getStoryLanguage,
   loadStoryPool,
+  MAX_STORY_POOL_SIZE,
   parseStoryPool,
   STORY_POOL_STORAGE_KEY,
 } from '../src/lib/storyPool.ts'
@@ -57,6 +59,36 @@ test('the app uses a fixed batch of five stories', () => {
   assert.deepEqual(getStoryBatch(items, 0, 0), [])
   assert.equal(getStoryBatch(items, 0, 99).length, 20)
   assert.deepEqual(getStoryBatch(items, 0, Number.NaN), [])
+})
+
+test('small pools are supplemented to five unique stories', () => {
+  const remote = makeStory({ id: 'remote', sourceUrl: 'https://example.com/remote' })
+  const pool = getStoryPoolWithFallback([remote], STORIES, 'en')
+  const batch = getStoryBatch(pool, 0, STORIES_PER_REFRESH)
+  assert.equal(pool.length, STORIES.length + 1)
+  assert.equal(batch.length, STORIES_PER_REFRESH)
+  assert.equal(batch[0].id, 'remote')
+  assert.equal(new Set(batch.map(story => story.id)).size, STORIES_PER_REFRESH)
+
+  const duplicatePool = getStoryPoolWithFallback([STORIES[0]], STORIES, 'en')
+  assert.equal(duplicatePool.length, STORIES.length)
+  assert.equal(new Set(duplicatePool.map(story => story.id)).size, STORIES.length)
+  assert.equal(
+    new Set(duplicatePool.map(story => story.sourceUrl)).size,
+    new Set(STORIES.map(story => story.sourceUrl)).size,
+  )
+
+  const dutchBatch = getStoryBatch(getStoryPoolWithFallback([], STORIES, 'nl'), 0, STORIES_PER_REFRESH)
+  assert.equal(dutchBatch.length, STORIES_PER_REFRESH)
+})
+
+test('five localized stories do not need a fallback', () => {
+  const remote = Array.from({ length: STORIES_PER_REFRESH }, (_, index) => makeStory({
+    id: `remote-${index}`,
+    sourceUrl: `https://example.com/remote-${index}`,
+    language: 'en',
+  }))
+  assert.deepEqual(getStoryPoolWithFallback(remote, STORIES, 'en'), remote)
 })
 
 test('a newly opened story scrolls to its start and respects reduced motion', () => {
@@ -129,11 +161,11 @@ test('quotes become sourced article cards with philosopher context', () => {
 })
 
 test('story pools validate data and filter languages without translating', () => {
-  const dutch = makeStory({ id: 'nl', language: 'nl' })
-  const english = makeStory({ id: 'en', language: 'en', category: 'science' })
-  const nature = makeStory({ id: 'nature', category: 'nature' })
-  const people = makeStory({ id: 'people', category: 'people' })
-  const legacy = makeStory({ id: 'legacy' })
+  const dutch = makeStory({ id: 'nl', language: 'nl', sourceUrl: 'https://example.com/nl' })
+  const english = makeStory({ id: 'en', language: 'en', category: 'science', sourceUrl: 'https://example.com/en' })
+  const nature = makeStory({ id: 'nature', category: 'nature', sourceUrl: 'https://example.com/nature' })
+  const people = makeStory({ id: 'people', category: 'people', sourceUrl: 'https://example.com/people' })
+  const legacy = makeStory({ id: 'legacy', sourceUrl: 'https://example.com/legacy' })
   const pool = { version: 1, updatedAt: null, stories: [dutch, english, nature, people, legacy] }
   assert.deepEqual(parseStoryPool(pool), [dutch, english, nature, people, legacy])
   assert.equal(getStoryLanguage(legacy), 'en')
@@ -143,10 +175,30 @@ test('story pools validate data and filter languages without translating', () =>
   assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory({ sourceUrl: 'http://unsafe.example' })] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), language: 'de' }] }))
   assert.throws(() => parseStoryPool({ version: 1, stories: [{ ...makeStory(), category: 'other' }] }))
+  assert.throws(() => parseStoryPool({ version: 1, stories: [makeStory(), makeStory()] }))
+  assert.throws(() => parseStoryPool({
+    version: 1,
+    stories: [makeStory(), makeStory({ id: 'different-id' })],
+  }))
+  const fullPool = Array.from({ length: MAX_STORY_POOL_SIZE }, (_, index) => makeStory({
+    id: `story-${index}`,
+    sourceUrl: `https://example.com/story-${index}`,
+  }))
+  assert.equal(parseStoryPool({ version: 1, stories: fullPool }).length, MAX_STORY_POOL_SIZE)
+  assert.throws(() => parseStoryPool({
+    version: 1,
+    stories: Array.from({ length: MAX_STORY_POOL_SIZE + 1 }, (_, index) => makeStory({
+      id: `story-${index}`,
+      sourceUrl: `https://example.com/story-${index}`,
+    })),
+  }))
   const actualPool = JSON.parse(readFileSync(new URL('../public/data/stories.json', import.meta.url), 'utf8'))
   const actualStories = parseStoryPool(actualPool)
-  assert.ok(actualStories.length <= 10)
+  assert.ok(actualStories.length <= MAX_STORY_POOL_SIZE)
   assert.equal(new Set(actualStories.map(story => story.sourceUrl)).size, actualStories.length)
+  const actualBatch = getStoryBatch(getStoryPoolWithFallback(actualStories, STORIES, 'en'), 0, STORIES_PER_REFRESH)
+  assert.equal(actualBatch.length, STORIES_PER_REFRESH)
+  assert.equal(new Set(actualBatch.map(story => story.id)).size, STORIES_PER_REFRESH)
 })
 
 test('science, nature and people categories have localized labels', () => {
@@ -296,7 +348,7 @@ test('settings removes the refresh timer and keeps accessible preferences', () =
 
 test('the service worker uses network-first for story data', () => {
   const worker = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8')
-  assert.ok(worker.includes("const CACHE = 'goodnews-v14'"))
+  assert.ok(worker.includes("const CACHE = 'goodnews-v15'"))
   assert.ok(worker.includes("url.pathname.endsWith('/data/stories.json')"))
   const dataBlock = worker.split("url.pathname.endsWith('/data/stories.json')")[1].split('event.respondWith(')[1]
   assert.ok(dataBlock.includes('fetch(request)'))

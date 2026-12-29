@@ -23,6 +23,7 @@ TRACKING_PARAMETERS = {'fbclid', 'gclid', 'mc_cid', 'mc_eid'}
 MISTRAL_ENDPOINT = 'https://api.mistral.ai/v1/chat/completions'
 DEFAULT_MISTRAL_MODEL = 'mistral-small-latest'
 CATEGORIES = {'science', 'nature', 'people'}
+MAX_POOL_STORIES = 500
 MAX_REVIEW_RESPONSE_BYTES = 100_000
 MAX_REVIEW_REASON_CHARS = 280
 REVIEW_SCHEMA = {
@@ -508,20 +509,37 @@ def build_curation_entries(
     return audited
 
 
+def public_story(story: dict) -> dict:
+    return {key: value for key, value in story.items() if not key.startswith('_')}
+
+
+def hash_story_pool(stories: Iterable[dict]) -> str:
+    payload = json.dumps(
+        [public_story(story) for story in stories],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(',', ':'),
+    )
+    return sha256(payload.encode('utf-8')).hexdigest()
+
+
 def build_curation_audit(
     entries: list[dict],
     model: str,
     now: datetime,
     existing_pool_ids: Iterable[object] = (),
+    *,
+    expected_stories: Iterable[dict],
 ) -> dict:
     return {
-        'version': 1,
+        'version': 2,
         'generatedAt': now.isoformat().replace('+00:00', 'Z'),
         'model': model,
         'reviewComplete': True,
         'status': 'pending',
         'preservePool': not any(entry['preliminary_eligible'] for entry in entries),
-        'existingPoolIds': sorted(existing_pool_ids, key=str),
+        'existingPoolIds': list(existing_pool_ids),
+        'expectedPoolHash': hash_story_pool(expected_stories),
         'ci': {'python': False, 'node': False, 'build': False},
         'stories': [
             {
@@ -586,31 +604,59 @@ def write_review_report(path: Path, audit: dict) -> None:
     temporary.replace(path)
 
 
-def read_existing_pool_ids(path: Path) -> set[object]:
+def read_existing_pool(path: Path) -> list[dict]:
     if not path.exists():
-        return set()
+        return []
     pool = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(pool, dict) or pool.get('version') != 1 or not isinstance(pool.get('stories'), list):
         raise ValueError('Existing story pool is invalid')
+    stories = []
     ids = set()
+    urls = set()
     for story in pool['stories']:
-        if not isinstance(story, dict) or 'id' not in story:
+        if not isinstance(story, dict):
             raise ValueError('Existing story pool contains an invalid story')
-        ids.add(story['id'])
-    return ids
+        story_id = story.get('id')
+        source_url = story.get('sourceUrl')
+        if isinstance(story_id, bool) or not isinstance(story_id, (str, int)):
+            raise ValueError('Existing story pool contains an invalid ID')
+        if not isinstance(source_url, str) or not source_url.startswith('https://'):
+            raise ValueError('Existing story pool contains an invalid source URL')
+        if story_id in ids or source_url in urls:
+            raise ValueError('Existing story pool contains duplicate stories')
+        ids.add(story_id)
+        urls.add(source_url)
+        stories.append(story)
+    return stories
+
+
+def read_existing_pool_ids(path: Path) -> list[object]:
+    return [story['id'] for story in read_existing_pool(path)]
 
 
 def read_existing_urls(path: Path) -> set[str]:
-    if not path.exists():
-        return set()
-    pool = json.loads(path.read_text(encoding='utf-8'))
-    if not isinstance(pool, dict) or pool.get('version') != 1 or not isinstance(pool.get('stories'), list):
-        raise ValueError('Existing story pool is invalid')
-    return {
-        story['sourceUrl']
-        for story in pool['stories']
-        if isinstance(story, dict) and isinstance(story.get('sourceUrl'), str)
-    }
+    return {story['sourceUrl'] for story in read_existing_pool(path)}
+
+
+def merge_story_pool(
+    existing_stories: list[dict],
+    new_stories: list[dict],
+    limit: int = MAX_POOL_STORIES,
+) -> list[dict]:
+    if limit < 1:
+        raise ValueError('Story pool limit must be positive')
+    ids = {story['id'] for story in existing_stories}
+    urls = {story['sourceUrl'] for story in existing_stories}
+    added = []
+    for story in new_stories:
+        story_id = story['id']
+        source_url = story['sourceUrl']
+        if story_id in ids or source_url in urls:
+            continue
+        ids.add(story_id)
+        urls.add(source_url)
+        added.append(story)
+    return (added + existing_stories)[:limit]
 
 
 def read_seen_urls(path: Path) -> set[str]:
@@ -636,10 +682,7 @@ def write_pool(path: Path, stories: list[dict], now: datetime) -> None:
     pool = {
         'version': 1,
         'updatedAt': now.isoformat().replace('+00:00', 'Z'),
-        'stories': [
-            {key: value for key, value in story.items() if not key.startswith('_')}
-            for story in stories
-        ],
+        'stories': [public_story(story) for story in stories],
     }
     temporary = path.with_suffix(path.suffix + '.tmp')
     temporary.write_text(json.dumps(pool, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -664,8 +707,9 @@ def run(
         raise ValueError('max_stories must be between 1 and 10')
     sources = load_sources(sources_path)
     now = datetime.now(UTC)
-    existing_pool_ids = read_existing_pool_ids(output_path)
-    existing_urls = read_existing_urls(output_path) | read_seen_urls(seen_path)
+    existing_stories = read_existing_pool(output_path)
+    existing_pool_ids = [story['id'] for story in existing_stories]
+    existing_urls = {story['sourceUrl'] for story in existing_stories} | read_seen_urls(seen_path)
     candidates: list[tuple[datetime, dict]] = []
     errors: list[str] = []
     successful_feeds = 0
@@ -683,24 +727,34 @@ def run(
     if not selected:
         print('No new candidates')
         return 0
+    updated_stories = existing_stories
     if review:
         resolved_api_key = api_key if api_key is not None else os.environ.get('MISTRAL_API_KEY', '')
         resolved_model = model or os.environ.get('MISTRAL_MODEL') or DEFAULT_MISTRAL_MODEL
         entries = review_candidates(selected, resolved_api_key, resolved_model, opener)
         audited_entries = build_curation_entries(entries, existing_urls, now, sources)
-        audit = build_curation_audit(audited_entries, resolved_model, now, existing_pool_ids)
+        selected = [entry['candidate'] for entry in audited_entries if entry['preliminary_eligible']]
+        updated_stories = merge_story_pool(existing_stories, selected) if selected else existing_stories
+        audit = build_curation_audit(
+            audited_entries,
+            resolved_model,
+            now,
+            existing_pool_ids,
+            expected_stories=updated_stories,
+        )
         report_path = review_path or Path('candidate-review.md')
         curation_path = audit_path or report_path.with_name('curation-audit.json')
         write_curation_audit(curation_path, audit)
         write_review_report(report_path, audit)
-        selected = [entry['candidate'] for entry in audited_entries if entry['preliminary_eligible']]
         print(f'Review report: {report_path}')
         print(f'Curation audit: {curation_path}')
     if selected:
-        write_pool(output_path, selected, now)
+        if not review:
+            updated_stories = merge_story_pool(existing_stories, selected)
+        write_pool(output_path, updated_stories, now)
     write_seen_urls(seen_path, candidates)
     if selected:
-        print(f'Wrote {len(selected)} candidates to {output_path}')
+        print(f'Pool contains {len(updated_stories)} stories after {len(selected)} eligible candidates')
     else:
         print('No candidates kept; existing pool unchanged')
     return 0

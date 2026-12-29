@@ -8,6 +8,7 @@ import { STORIES } from './data/stories'
 import {
   getNextStartIndex,
   getStoryBatch,
+  getStoryPoolWithFallback,
   getStoryScrollOptions,
   isLocalStory,
   STORIES_PER_REFRESH,
@@ -18,7 +19,7 @@ import { INSTALL_TUTORIAL_STORAGE_KEY, parseInstallTutorialSeen } from './lib/in
 import { addReadStoryId, parseReadStoryIds, READ_STORIES_STORAGE_KEY } from './lib/readStories'
 import { formatElapsedTime, useReadingTimer } from './lib/readingTimer'
 import { shareStory } from './lib/share'
-import { filterByLanguage, isLanguage, loadStoryPool } from './lib/storyPool'
+import { isLanguage, loadStoryPool } from './lib/storyPool'
 import type { FontScale, Language, Preferences, Quote, Story } from './types'
 
 const STORAGE_KEY = 'good-news-feed-v2'
@@ -257,8 +258,7 @@ export default function App() {
   }, [language, fontScale, batchStart, cycle])
 
   const feedQuote = feedQuoteIndex === null ? null : QUOTES[feedQuoteIndex % QUOTES.length]
-  const activePool = remoteStories !== null && remoteStories.length > 0 ? remoteStories : STORIES
-  const localizedPool = filterByLanguage(activePool, language)
+  const localizedPool = getStoryPoolWithFallback(remoteStories ?? [], STORIES, language)
   const batch = getStoryBatch(localizedPool, batchStart, STORIES_PER_REFRESH)
 
   const verhalen = [...batch].sort((a, b) => Number(isLocalStory(b, land)) - Number(isLocalStory(a, land)))
@@ -298,8 +298,7 @@ export default function App() {
     setIsRefreshing(true)
     try {
       const latestRemote = await refreshStoryPool()
-      const latestPool = latestRemote.length > 0 ? latestRemote : STORIES
-      const latestLocalized = filterByLanguage(latestPool, language)
+      const latestLocalized = getStoryPoolWithFallback(latestRemote, STORIES, language)
       setFeedQuoteIndex(null)
       setBatchStart(value => getNextStartIndex(value, STORIES_PER_REFRESH, latestLocalized.length))
       setQuoteOpen(false)
