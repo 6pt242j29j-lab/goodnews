@@ -1,13 +1,14 @@
 {
-  "version": 1,
-  "generatedAt": "2026-12-28T19:59:37.654718Z",
+  "version": 2,
+  "generatedAt": "2026-12-30T07:17:47.081404Z",
   "model": "mistral-small-latest",
   "reviewComplete": true,
   "status": "complete",
   "preservePool": false,
   "existingPoolIds": [
-    "sciencedaily-a092c02dc46fa254"
+    "european-commission-e224bd87b57ff0b3"
   ],
+  "expectedPoolHash": "c661c8a5d433896afdb9eab7f7b7605cb5e17a9ab8fcd03b1cfa3e465f3404d9",
   "ci": {
     "python": true,
     "node": true,
@@ -15,10 +16,52 @@
   },
   "stories": [
     {
-      "id": "european-commission-e224bd87b57ff0b3",
-      "headline": "European Health Insurance Card: keeping you safe while travelling abroad",
-      "source": "European Commission",
-      "sourceUrl": "https://commission.europa.eu/news-and-media/news/european-health-insurance-card-keeping-you-safe-while-travelling-abroad-2026-12-28_en",
+      "id": "sciencedaily-fa898cfc1d1f6410",
+      "headline": "The zombie fungus that inspired “The Last of Us” has a disturbing new secret",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261229020627.htm",
+      "components": {
+        "source": true,
+        "fresh": true,
+        "unique": true,
+        "stableId": true,
+        "headline": true,
+        "summary": true,
+        "metadata": true,
+        "constructive": false,
+        "safeTopic": false,
+        "publication": true
+      },
+      "preliminaryEligible": false,
+      "eligible": false,
+      "reviewReason": "The story involves a disturbing biological phenomenon (zombie fungus) and could be misinterpreted as sensational or alarming."
+    },
+    {
+      "id": "sciencedaily-1b9d447dca64cc8a",
+      "headline": "Popular sugar substitute linked to brain cell damage and increased stroke risk",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220230338.htm",
+      "components": {
+        "source": true,
+        "fresh": true,
+        "unique": true,
+        "stableId": true,
+        "headline": true,
+        "summary": true,
+        "metadata": true,
+        "constructive": false,
+        "safeTopic": true,
+        "publication": true
+      },
+      "preliminaryEligible": false,
+      "eligible": false,
+      "reviewReason": "The story discusses potential health risks of a sugar substitute, which is a high-risk subject (health hazard) despite being constructive."
+    },
+    {
+      "id": "sciencedaily-3ff9c1c518455a4c",
+      "headline": "Decades-old Apollo Moon rocks are rewriting the story of Earth’s oceans",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261217201322.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -33,7 +76,49 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "The story promotes a constructive, solution-oriented initiative (EHIC) that supports public health and safety during travel, with no high-risk subjects."
+      "reviewReason": "The story presents a constructive, solution-oriented scientific discovery about Earth's water origins, with no high-risk subjects."
+    },
+    {
+      "id": "sciencedaily-c5557adf33f0384f",
+      "headline": "Velociraptor was hiding three new dinosaur species in plain sight",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261219225150.htm",
+      "components": {
+        "source": true,
+        "fresh": true,
+        "unique": true,
+        "stableId": true,
+        "headline": true,
+        "summary": true,
+        "metadata": true,
+        "constructive": true,
+        "safeTopic": true,
+        "publication": true
+      },
+      "preliminaryEligible": true,
+      "eligible": true,
+      "reviewReason": "The story highlights a positive scientific discovery about dinosaur diversity, with no high-risk subjects."
+    },
+    {
+      "id": "sciencedaily-cd74f4a96f720242",
+      "headline": "The Earth didn’t just crack, it curved. And it was caught on camera",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261221234750.htm",
+      "components": {
+        "source": true,
+        "fresh": true,
+        "unique": true,
+        "stableId": true,
+        "headline": true,
+        "summary": true,
+        "metadata": true,
+        "constructive": false,
+        "safeTopic": false,
+        "publication": true
+      },
+      "preliminaryEligible": false,
+      "eligible": false,
+      "reviewReason": "The story involves a natural disaster (earthquake) and high-risk subject matter (seismic risks)."
     }
   ]
 }
