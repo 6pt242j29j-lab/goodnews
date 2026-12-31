@@ -1,14 +1,16 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-30T07:17:47.081404Z",
+  "generatedAt": "2026-12-31T07:21:31.121609Z",
   "model": "mistral-small-latest",
   "reviewComplete": true,
   "status": "complete",
   "preservePool": false,
   "existingPoolIds": [
+    "sciencedaily-3ff9c1c518455a4c",
+    "sciencedaily-c5557adf33f0384f",
     "european-commission-e224bd87b57ff0b3"
   ],
-  "expectedPoolHash": "c661c8a5d433896afdb9eab7f7b7605cb5e17a9ab8fcd03b1cfa3e465f3404d9",
+  "expectedPoolHash": "1f8c4d7611f870e6b114b928ef4d766c8cf30ae350c8164f272fdd06f00ee951",
   "ci": {
     "python": true,
     "node": true,
@@ -16,52 +18,10 @@
   },
   "stories": [
     {
-      "id": "sciencedaily-fa898cfc1d1f6410",
-      "headline": "The zombie fungus that inspired “The Last of Us” has a disturbing new secret",
+      "id": "sciencedaily-7331437dcb60c833",
+      "headline": "Life on Mars could be hiding just millimeters beneath the surface",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261229020627.htm",
-      "components": {
-        "source": true,
-        "fresh": true,
-        "unique": true,
-        "stableId": true,
-        "headline": true,
-        "summary": true,
-        "metadata": true,
-        "constructive": false,
-        "safeTopic": false,
-        "publication": true
-      },
-      "preliminaryEligible": false,
-      "eligible": false,
-      "reviewReason": "The story involves a disturbing biological phenomenon (zombie fungus) and could be misinterpreted as sensational or alarming."
-    },
-    {
-      "id": "sciencedaily-1b9d447dca64cc8a",
-      "headline": "Popular sugar substitute linked to brain cell damage and increased stroke risk",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261220230338.htm",
-      "components": {
-        "source": true,
-        "fresh": true,
-        "unique": true,
-        "stableId": true,
-        "headline": true,
-        "summary": true,
-        "metadata": true,
-        "constructive": false,
-        "safeTopic": true,
-        "publication": true
-      },
-      "preliminaryEligible": false,
-      "eligible": false,
-      "reviewReason": "The story discusses potential health risks of a sugar substitute, which is a high-risk subject (health hazard) despite being constructive."
-    },
-    {
-      "id": "sciencedaily-3ff9c1c518455a4c",
-      "headline": "Decades-old Apollo Moon rocks are rewriting the story of Earth’s oceans",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261217201322.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080907.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -76,13 +36,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "The story presents a constructive, solution-oriented scientific discovery about Earth's water origins, with no high-risk subjects."
+      "reviewReason": "Constructive and solution-oriented research about potential microbial life on Mars, framed as a guide for future exploration."
     },
     {
-      "id": "sciencedaily-c5557adf33f0384f",
-      "headline": "Velociraptor was hiding three new dinosaur species in plain sight",
+      "id": "sciencedaily-5be171d5db4c197d",
+      "headline": "Do New Year’s resolutions really work? Scientists have a surprising answer",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261219225150.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080910.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -97,13 +57,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "The story highlights a positive scientific discovery about dinosaur diversity, with no high-risk subjects."
+      "reviewReason": "Positive and constructive study on the effectiveness of New Year’s resolutions, offering insights for better goal-setting approaches."
     },
     {
-      "id": "sciencedaily-cd74f4a96f720242",
-      "headline": "The Earth didn’t just crack, it curved. And it was caught on camera",
+      "id": "sciencedaily-9fdfa66d419841bd",
+      "headline": "Scientists discover how discarded strawberry leaves could help fight Parkinson’s",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261221234750.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080901.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -112,13 +72,13 @@
         "headline": true,
         "summary": true,
         "metadata": true,
-        "constructive": false,
-        "safeTopic": false,
+        "constructive": true,
+        "safeTopic": true,
         "publication": true
       },
-      "preliminaryEligible": false,
-      "eligible": false,
-      "reviewReason": "The story involves a natural disaster (earthquake) and high-risk subject matter (seismic risks)."
+      "preliminaryEligible": true,
+      "eligible": true,
+      "reviewReason": "Solution-oriented research highlighting a natural source (strawberry leaves) with potential therapeutic benefits for Parkinson’s disease."
     }
   ]
 }
