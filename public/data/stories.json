@@ -1,7 +1,55 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T07:17:47.081404Z",
+  "updatedAt": "2026-12-31T07:21:31.121609Z",
   "stories": [
+    {
+      "id": "sciencedaily-7331437dcb60c833",
+      "headline": "Life on Mars could be hiding just millimeters beneath the surface",
+      "date": "2026-12-30",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080907.htm",
+      "body": [
+        "Life on Mars could be hiding just millimeters beneath the surface, drawing water from the air and remaining dormant for nearly the entire Martian year. Scientists have outlined five remarkable survival strategies that could help guide the search for living Martian microbes."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-5be171d5db4c197d",
+      "headline": "Do New Year’s resolutions really work? Scientists have a surprising answer",
+      "date": "2026-12-30",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080910.htm",
+      "body": [
+        "Nearly six in ten people who responded to a yearlong study were still sticking to their New Year’s resolutions, challenging the popular belief that most inevitably fail. Surprisingly, traditional goal-setting advice made little difference, suggesting that a more flexible, long-term approach may be worth considering."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-9fdfa66d419841bd",
+      "headline": "Scientists discover how discarded strawberry leaves could help fight Parkinson’s",
+      "date": "2026-12-30",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080901.htm",
+      "body": [
+        "Strawberry leaves contain more antioxidant polyphenols than the fruit itself and may help protect brain cells against damage linked to Parkinson’s disease. Researchers found that strawberry leaf extract improved movement and reduced nerve cell damage in mice with Parkinson’s-like symptoms."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
     {
       "id": "sciencedaily-3ff9c1c518455a4c",
       "headline": "Decades-old Apollo Moon rocks are rewriting the story of Earth’s oceans",
