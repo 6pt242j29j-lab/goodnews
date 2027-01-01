@@ -1,7 +1,55 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T07:21:31.121609Z",
+  "updatedAt": "2027-01-01T07:22:58.365233Z",
   "stories": [
+    {
+      "id": "sciencedaily-cfc56d27e227e353",
+      "headline": "NASA’s Webb reveals what happened inside a star just hours before it exploded",
+      "date": "2026-12-31",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010430.htm",
+      "body": [
+        "NASA’s James Webb Space Telescope has uncovered evidence that a massive star underwent a dramatic internal transformation possibly just hours before exploding. Chemical fingerprints hidden in its scattered remains are allowing astronomers to reconstruct the star’s final moments centuries after its destruction."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-75f1be757cfa6d8f",
+      "headline": "This mysterious “blind snake” has been hiding in plain sight for over 120 years",
+      "date": "2026-12-31",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261216074032.htm",
+      "body": [
+        "A mysterious snake-like amphibian that spends most of its life underground has been identified as a new species in Brazil. Scientists discovered that the creature had been hiding in plain sight for more than a century, with specimens mistakenly classified as another species as early as 1902."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-666433106351d826",
+      "headline": "Scientists unlock nature’s secret recipe for a rare cancer-fighting compound",
+      "date": "2026-12-31",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222011751.htm",
+      "body": [
+        "Researchers have decoded how plants produce mitraphylline, a rare compound with promising anticancer and anti-inflammatory properties. The discovery could unlock sustainable production of valuable natural compounds that have long been difficult to obtain."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
     {
       "id": "sciencedaily-7331437dcb60c833",
       "headline": "Life on Mars could be hiding just millimeters beneath the surface",
