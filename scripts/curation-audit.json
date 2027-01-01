@@ -1,16 +1,19 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-31T07:21:31.121609Z",
+  "generatedAt": "2027-01-01T07:22:58.365233Z",
   "model": "mistral-small-latest",
   "reviewComplete": true,
   "status": "complete",
   "preservePool": false,
   "existingPoolIds": [
+    "sciencedaily-7331437dcb60c833",
+    "sciencedaily-5be171d5db4c197d",
+    "sciencedaily-9fdfa66d419841bd",
     "sciencedaily-3ff9c1c518455a4c",
     "sciencedaily-c5557adf33f0384f",
     "european-commission-e224bd87b57ff0b3"
   ],
-  "expectedPoolHash": "1f8c4d7611f870e6b114b928ef4d766c8cf30ae350c8164f272fdd06f00ee951",
+  "expectedPoolHash": "15d80cdcfb75ecf96f79574a66f995d18f1e16968179120cf3d1d5ea28bde552",
   "ci": {
     "python": true,
     "node": true,
@@ -18,10 +21,10 @@
   },
   "stories": [
     {
-      "id": "sciencedaily-7331437dcb60c833",
-      "headline": "Life on Mars could be hiding just millimeters beneath the surface",
+      "id": "sciencedaily-cfc56d27e227e353",
+      "headline": "NASA’s Webb reveals what happened inside a star just hours before it exploded",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080907.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010430.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -36,13 +39,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "Constructive and solution-oriented research about potential microbial life on Mars, framed as a guide for future exploration."
+      "reviewReason": "Constructive astronomical research about stellar processes, with no high-risk subjects."
     },
     {
-      "id": "sciencedaily-5be171d5db4c197d",
-      "headline": "Do New Year’s resolutions really work? Scientists have a surprising answer",
+      "id": "sciencedaily-75f1be757cfa6d8f",
+      "headline": "This mysterious “blind snake” has been hiding in plain sight for over 120 years",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080910.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261216074032.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -57,13 +60,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "Positive and constructive study on the effectiveness of New Year’s resolutions, offering insights for better goal-setting approaches."
+      "reviewReason": "Positive discovery of a new species, highlighting biodiversity and scientific progress."
     },
     {
-      "id": "sciencedaily-9fdfa66d419841bd",
-      "headline": "Scientists discover how discarded strawberry leaves could help fight Parkinson’s",
+      "id": "sciencedaily-666433106351d826",
+      "headline": "Scientists unlock nature’s secret recipe for a rare cancer-fighting compound",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261230080901.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222011751.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -78,7 +81,28 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "Solution-oriented research highlighting a natural source (strawberry leaves) with potential therapeutic benefits for Parkinson’s disease."
+      "reviewReason": "Solution-oriented research on sustainable production of a valuable natural compound with medical potential."
+    },
+    {
+      "id": "sciencedaily-ceb046aba4128a52",
+      "headline": "Bizarre crocodiles ruled Australia for 50 million years. What happened to them?",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222065132.htm",
+      "components": {
+        "source": true,
+        "fresh": true,
+        "unique": true,
+        "stableId": true,
+        "headline": true,
+        "summary": true,
+        "metadata": true,
+        "constructive": false,
+        "safeTopic": false,
+        "publication": true
+      },
+      "preliminaryEligible": false,
+      "eligible": false,
+      "reviewReason": "Contains implied human role in extinction, which is a high-risk subject."
     }
   ]
 }
