@@ -1,7 +1,39 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-01T07:22:58.365233Z",
+  "updatedAt": "2027-01-02T07:04:41.645942Z",
   "stories": [
+    {
+      "id": "sciencedaily-cc847c27c23aff51",
+      "headline": "Why the world’s best coffee could taste worse in the future",
+      "date": "2027-01-01",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215075917.htm",
+      "body": [
+        "Climate change could make coffee less flavorful, with rising nighttime temperatures and drought stress threatening the quality and market value of specialty beans. However, certain Ethiopian coffee varieties appear surprisingly resilient, offering hope for growers and coffee lovers alike."
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
+    {
+      "id": "sciencedaily-f1c33b5af5bedc8f",
+      "headline": "CERN may have just uncovered the hidden structure of empty space",
+      "date": "2027-01-01",
+      "source": "ScienceDaily",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010435.htm",
+      "body": [
+        "Scientists at CERN’s Large Hadron Collider may have uncovered the first evidence of a mysterious phenomenon predicted by physicists nearly 50 years ago. Researchers analyzing proton collisions discovered an unexpected surplus of events in which particles scattered remarkably evenly in all directions, a potential signature of elusive processes known as QCD instantons. If confirmed, the discovery would demonstrate that seemingly empty space possesses a complex underlying structure capable of…"
+      ],
+      "countries": [
+        "Global"
+      ],
+      "photoColor": "#DDE8D5",
+      "language": "en",
+      "category": "science"
+    },
     {
       "id": "sciencedaily-cfc56d27e227e353",
       "headline": "NASA’s Webb reveals what happened inside a star just hours before it exploded",

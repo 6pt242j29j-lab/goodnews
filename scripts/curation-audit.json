@@ -1,11 +1,14 @@
 {
   "version": 2,
-  "generatedAt": "2027-01-01T07:22:58.365233Z",
+  "generatedAt": "2027-01-02T07:04:41.645942Z",
   "model": "mistral-small-latest",
   "reviewComplete": true,
   "status": "complete",
   "preservePool": false,
   "existingPoolIds": [
+    "sciencedaily-cfc56d27e227e353",
+    "sciencedaily-75f1be757cfa6d8f",
+    "sciencedaily-666433106351d826",
     "sciencedaily-7331437dcb60c833",
     "sciencedaily-5be171d5db4c197d",
     "sciencedaily-9fdfa66d419841bd",
@@ -13,7 +16,7 @@
     "sciencedaily-c5557adf33f0384f",
     "european-commission-e224bd87b57ff0b3"
   ],
-  "expectedPoolHash": "15d80cdcfb75ecf96f79574a66f995d18f1e16968179120cf3d1d5ea28bde552",
+  "expectedPoolHash": "ceaa156d7d2cd197e46b9bc1c767f3bdebae53d99602e85679ede7cf4279b996",
   "ci": {
     "python": true,
     "node": true,
@@ -21,10 +24,10 @@
   },
   "stories": [
     {
-      "id": "sciencedaily-cfc56d27e227e353",
-      "headline": "NASA’s Webb reveals what happened inside a star just hours before it exploded",
+      "id": "sciencedaily-cc847c27c23aff51",
+      "headline": "Why the world’s best coffee could taste worse in the future",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010430.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215075917.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -39,13 +42,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "Constructive astronomical research about stellar processes, with no high-risk subjects."
+      "reviewReason": "The story highlights climate change impacts on coffee but focuses on resilient varieties and potential solutions, offering constructive insights."
     },
     {
-      "id": "sciencedaily-75f1be757cfa6d8f",
-      "headline": "This mysterious “blind snake” has been hiding in plain sight for over 120 years",
+      "id": "sciencedaily-f1c33b5af5bedc8f",
+      "headline": "CERN may have just uncovered the hidden structure of empty space",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261216074032.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261215010435.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -60,34 +63,13 @@
       },
       "preliminaryEligible": true,
       "eligible": true,
-      "reviewReason": "Positive discovery of a new species, highlighting biodiversity and scientific progress."
+      "reviewReason": "The story presents a positive scientific discovery about the structure of space, framed as a breakthrough with potential implications."
     },
     {
-      "id": "sciencedaily-666433106351d826",
-      "headline": "Scientists unlock nature’s secret recipe for a rare cancer-fighting compound",
+      "id": "sciencedaily-c1f2329de8e6b94f",
+      "headline": "For the first time, scientists pinpoint two types of brain cells linked to depression",
       "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222011751.htm",
-      "components": {
-        "source": true,
-        "fresh": true,
-        "unique": true,
-        "stableId": true,
-        "headline": true,
-        "summary": true,
-        "metadata": true,
-        "constructive": true,
-        "safeTopic": true,
-        "publication": true
-      },
-      "preliminaryEligible": true,
-      "eligible": true,
-      "reviewReason": "Solution-oriented research on sustainable production of a valuable natural compound with medical potential."
-    },
-    {
-      "id": "sciencedaily-ceb046aba4128a52",
-      "headline": "Bizarre crocodiles ruled Australia for 50 million years. What happened to them?",
-      "source": "ScienceDaily",
-      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222065132.htm",
+      "sourceUrl": "https://www.sciencedaily.com/releases/2026/12/261222040400.htm",
       "components": {
         "source": true,
         "fresh": true,
@@ -97,12 +79,12 @@
         "summary": true,
         "metadata": true,
         "constructive": false,
-        "safeTopic": false,
+        "safeTopic": true,
         "publication": true
       },
       "preliminaryEligible": false,
       "eligible": false,
-      "reviewReason": "Contains implied human role in extinction, which is a high-risk subject."
+      "reviewReason": "The story discusses depression, a health condition, which is a sensitive topic even if the focus is on scientific progress."
     }
   ]
 }
